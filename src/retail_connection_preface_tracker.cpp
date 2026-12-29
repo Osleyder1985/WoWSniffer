@@ -12,7 +12,10 @@ RetailConnectionPrefaceTracker::RetailConnectionPrefaceTracker(
 std::optional<RetailStreamChunk> RetailConnectionPrefaceTracker::push(
     const ReassembledTcpData& chunk) {
     if (!chunk.direction_is_initiator.has_value()) {
-        unknown_connection_ids_.insert(chunk.connection_id);
+        if (max_connections_ != 0 &&
+            (unknown_connection_ids_.contains(chunk.connection_id) ||
+             unknown_connection_ids_.size() < max_connections_))
+            unknown_connection_ids_.insert(chunk.connection_id);
         return RetailStreamChunk{
             chunk.source_ipv4, chunk.destination_ipv4,
             chunk.source_port, chunk.destination_port,
