@@ -135,7 +135,7 @@ int capture_to_pcap(std::string_view interface_name,
     pcap_close(handle);
     const auto tracker_stats = tracker.stats();
     std::cout << "Capture stopped. PCAP file closed.\n"
-              << "Frames captured: " << captured_frames << '\\n'
+              << "Frames captured: " << captured_frames << '\n'
               << "TCP segments parsed: " << parsed_tcp_segments << '\\n'
               << "Tracked connections: " << tracker_stats.connections << '\\n'
               << "Reassembled chunks: " << emitted_stream_chunks << '\\n'
