@@ -1,6 +1,7 @@
 #include "wowsniffer/capture.hpp"
 #include "wowsniffer/tcp_segment_parser.hpp"
 #include "wowsniffer/tcp_connection_tracker.hpp"
+#include "wowsniffer/retail_connection_preface_tracker.hpp"
 
 #include <pcap.h>
 
@@ -94,7 +95,9 @@ int capture_to_pcap(std::string_view interface_name,
     std::uint64_t parsed_tcp_segments = 0;
     std::uint64_t emitted_stream_chunks = 0;
     std::uint64_t reconstructed_bytes = 0;
+    std::uint64_t post_preface_bytes = 0;
     TcpConnectionTracker tracker;
+    RetailConnectionPrefaceTracker preface_tracker;
     while (!stop_requested) {
         pcap_pkthdr* packet_header = nullptr;
         const u_char* packet_data = nullptr;
@@ -116,6 +119,10 @@ int capture_to_pcap(std::string_view interface_name,
                 for (const auto& chunk : chunks) {
                     ++emitted_stream_chunks;
                     reconstructed_bytes += chunk.payload.size();
+                    const auto protocol_chunk = preface_tracker.push(chunk);
+                    if (protocol_chunk &&
+                        protocol_chunk->status == RetailStreamStatus::preface_matched)
+                        post_preface_bytes += protocol_chunk->payload.size();
                 }
             }
         } else if (status == 0) {
@@ -137,6 +144,7 @@ int capture_to_pcap(std::string_view interface_name,
     pcap_dump_close(dumper);
     pcap_close(handle);
     const auto tracker_stats = tracker.stats();
+    const auto preface_stats = preface_tracker.stats();
     std::cout << "Capture stopped. PCAP file closed.\n"
               << "Frames captured: " << captured_frames << '\n'
               << "TCP segments parsed: " << parsed_tcp_segments << '\n'
@@ -146,7 +154,11 @@ int capture_to_pcap(std::string_view interface_name,
               << "Expired connections: " << tracker_stats.expired_connections << '\n'
               << "Evicted connections: " << tracker_stats.evicted_connections << '\n'
               << "Closed connections: " << tracker_stats.closed_connections << '\n'
-              << "Reset connections: " << tracker_stats.reset_connections << '\n';
+              << "Reset connections: " << tracker_stats.reset_connections << '\n'
+              << "Retail V2 prefaces matched (directions): " << preface_stats.matched_directions << '\n'
+              << "Non-matching prefaces (directions): " << preface_stats.rejected_directions << '\n'
+              << "Streams with unknown initiator direction: " << preface_stats.unknown_directions << '\n'
+              << "Bytes after matched prefaces: " << post_preface_bytes << '\n';
     return result;
 }
 
