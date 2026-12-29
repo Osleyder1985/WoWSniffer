@@ -63,3 +63,17 @@ A separate `TrinityCoreV2FrameAssembler` now reconstructs the public TrinityCore
 The component is incremental, bounded, rejects invalid/oversized lengths, and has synthetic tests for split headers/bodies, multiple frames, and invalid limits. It deliberately does not decrypt the tag/body, identify opcodes, authenticate a session, or decompress payloads. The ordinary server-to-client size limit follows the reference `Size < 0x10000` check; client-to-server uses the explicit configured cap because the reference has a special large-packet exception.
 
 **Scope warning:** this is a parser for the documented TrinityCore reference envelope only. It is not enabled as the Retail 12.1.7.71586 production decoder and must not be used to claim that Blizzard's live client/server framing has been validated. It is groundwork for testing once a build-matched capture or independent protocol specification is available.
+
+## Reference cryptography findings (TrinityCore only)
+
+The public TrinityCore `WorldPacketCrypt` implementation provides more detail about the reference encrypted envelope:
+
+- Its key type is 32 bytes. The class maintains separate client-to-server decryption and server-to-client encryption contexts, with independent 64-bit packet counters.
+- For client-to-server packets, the 12-byte AES IV is formed from the current client counter followed by the 32-bit magic value `0x544E4C43` (serialized in the implementation's native little-endian layout).
+- For server-to-client packets, the corresponding magic value is `0x52565253`, using the server counter.
+- Normal processing authenticates/decrypts the packet body and returns a separate authentication tag. The receive-header peek path performs a partial decrypt without integrity verification and does not advance the receive counter; the normal receive/send operations advance their respective counters.
+- In the reference server's authentication flow, the 32-byte encryption key is derived as the first 32 bytes of an HMAC-SHA512 digest keyed by the session key, over the local challenge, server challenge, and encryption-key seed. The key is initialized only after the encrypted-mode acknowledgement.
+
+These details are useful for designing an isolated, testable crypto interface, but they are **not a validated Retail 12.1.7.71586 specification**. The reference server already possesses the authenticated session key as part of its own login state. A passive capture does not automatically provide that key, and WoWSniffer must not pretend it can derive it from the visible challenges alone. Any future implementation must be validated against build-matched authorized test traffic and known test vectors, keep independent state per direction and connection, and never write session secrets to logs or repository files.
+
+The reference class and its implementation are GPL-licensed. This repository records the observable interface and behavior as research notes; it does not copy TrinityCore cryptographic source. See [WorldPacketCrypt.h](https://master.trinitycore.net/d5/ddc/worldpacketcrypt_8h_source), [WorldPacketCrypt.cpp](https://main.trinitycore.net/d8/d0e/worldpacketcrypt_8cpp_source), and [WorldSocket.cpp](https://main.trinitycore.net/d1/dd6/worldsocket_8cpp_source).
