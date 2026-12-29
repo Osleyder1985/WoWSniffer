@@ -91,6 +91,11 @@ if(BUILD_TESTING)
     target_include_directories(tcp_connection_tracker_test PRIVATE include)
     add_test(NAME tcp_connection_tracker_test COMMAND tcp_connection_tracker_test)
 
+    add_executable(client_build_test tests/client_build_test.cpp)
+    target_compile_features(client_build_test PRIVATE cxx_std_20)
+    target_include_directories(client_build_test PRIVATE include)
+    add_test(NAME client_build_test COMMAND client_build_test)
+
     add_executable(wow_frame_assembler_test
         tests/wow_frame_assembler_test.cpp
         src/wow_frame_assembler.cpp
