@@ -48,7 +48,7 @@ int capture_to_pcap(std::string_view interface_name,
     const std::string filter_text(bpf_filter);
 
     char error_buffer[PCAP_ERRBUF_SIZE]{};
-    pcap_t* handle = pcap_open_live(device_name.c_str(), 65536, 1, 1000, error_buffer);
+    pcap_t* handle = pcap_open_live(device_name.c_str(), 65536, 0, 1000, error_buffer);
     if (handle == nullptr) {
         std::cerr << "Cannot open capture interface: " << error_buffer << '\n';
         return 1;
