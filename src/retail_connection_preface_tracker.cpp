@@ -12,7 +12,7 @@ RetailConnectionPrefaceTracker::RetailConnectionPrefaceTracker(
 std::optional<RetailStreamChunk> RetailConnectionPrefaceTracker::push(
     const ReassembledTcpData& chunk) {
     if (!chunk.direction_is_initiator.has_value()) {
-        ++unknown_directions_;
+        unknown_connection_ids_.insert(chunk.connection_id);
         return RetailStreamChunk{
             chunk.source_ipv4, chunk.destination_ipv4,
             chunk.source_port, chunk.destination_port,
@@ -83,14 +83,14 @@ std::optional<RetailStreamChunk> RetailConnectionPrefaceTracker::push(
 
 RetailPrefaceTrackerStats RetailConnectionPrefaceTracker::stats() const noexcept {
     return {sessions_.size(), matched_directions_, rejected_directions_,
-            unknown_directions_};
+            static_cast<std::uint64_t>(unknown_connection_ids_.size())};
 }
 
 void RetailConnectionPrefaceTracker::clear() noexcept {
     sessions_.clear();
     matched_directions_ = 0;
     rejected_directions_ = 0;
-    unknown_directions_ = 0;
+    unknown_connection_ids_.clear();
 }
 
 } // namespace wowsniffer
