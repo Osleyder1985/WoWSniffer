@@ -32,6 +32,8 @@ int main() {
     auto out = tracker.push(s, 110);
     CHECK(out.size() == 1);
     CHECK(std::string(out[0].payload.begin(), out[0].payload.end()) == "he");
+    CHECK(out[0].direction_is_initiator.has_value());
+    CHECK(*out[0].direction_is_initiator);
 
     std::swap(s.source_ipv4, s.destination_ipv4);
     std::swap(s.source_port, s.destination_port);
@@ -46,6 +48,8 @@ int main() {
     CHECK(out.size() == 1);
     CHECK(std::string(out[0].payload.begin(), out[0].payload.end()) == "ok");
     CHECK(out[0].source_port == 3724);
+    CHECK(out[0].direction_is_initiator.has_value());
+    CHECK(!*out[0].direction_is_initiator);
     CHECK(tracker.stats().connections == 1);
 
     // RST immediately discards the connection.
