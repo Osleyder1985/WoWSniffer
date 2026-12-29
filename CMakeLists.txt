@@ -10,6 +10,7 @@ add_executable(WoWSniffer
     src/tcp_stream_reassembler.cpp
     src/tcp_segment_parser.cpp
     src/tcp_connection_tracker.cpp
+    src/wow_frame_assembler.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -89,4 +90,12 @@ if(BUILD_TESTING)
     target_compile_features(tcp_connection_tracker_test PRIVATE cxx_std_20)
     target_include_directories(tcp_connection_tracker_test PRIVATE include)
     add_test(NAME tcp_connection_tracker_test COMMAND tcp_connection_tracker_test)
+
+    add_executable(wow_frame_assembler_test
+        tests/wow_frame_assembler_test.cpp
+        src/wow_frame_assembler.cpp
+    )
+    target_compile_features(wow_frame_assembler_test PRIVATE cxx_std_20)
+    target_include_directories(wow_frame_assembler_test PRIVATE include)
+    add_test(NAME wow_frame_assembler_test COMMAND wow_frame_assembler_test)
 endif()
