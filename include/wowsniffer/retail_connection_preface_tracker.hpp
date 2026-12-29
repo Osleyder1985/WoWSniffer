@@ -56,9 +56,12 @@ private:
         }
     };
     struct FlowKey {
+        std::uint64_t connection_id{};
         Endpoint first;
         Endpoint second;
         friend bool operator<(const FlowKey& a, const FlowKey& b) noexcept {
+            if (a.connection_id != b.connection_id)
+                return a.connection_id < b.connection_id;
             return a.first < b.first || (!(b.first < a.first) && a.second < b.second);
         }
     };
