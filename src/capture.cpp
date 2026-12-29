@@ -109,7 +109,10 @@ int capture_to_pcap(std::string_view interface_name,
                 static_cast<std::size_t>(packet_header->caplen));
             if (parse_tcp_segment(link_type, frame, segment)) {
                 ++parsed_tcp_segments;
-                const auto chunks = tracker.push(segment);
+                const auto timestamp_ms =
+                    static_cast<std::uint64_t>(packet_header->ts.tv_sec) * 1000U +
+                    static_cast<std::uint64_t>(packet_header->ts.tv_usec) / 1000U;
+                const auto chunks = tracker.push(segment, timestamp_ms);
                 for (const auto& chunk : chunks) {
                     ++emitted_stream_chunks;
                     reconstructed_bytes += chunk.payload.size();
@@ -139,7 +142,11 @@ int capture_to_pcap(std::string_view interface_name,
               << "TCP segments parsed: " << parsed_tcp_segments << '\n'
               << "Tracked connections: " << tracker_stats.connections << '\n'
               << "Reassembled chunks: " << emitted_stream_chunks << '\n'
-              << "Reassembled bytes: " << reconstructed_bytes << '\n';
+              << "Reassembled bytes: " << reconstructed_bytes << '\n'
+              << "Expired connections: " << tracker_stats.expired_connections << '\n'
+              << "Evicted connections: " << tracker_stats.evicted_connections << '\n'
+              << "Closed connections: " << tracker_stats.closed_connections << '\n'
+              << "Reset connections: " << tracker_stats.reset_connections << '\n';
     return result;
 }
 
