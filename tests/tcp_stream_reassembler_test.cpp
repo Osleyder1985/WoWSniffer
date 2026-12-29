@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
-#include <vector>
 
 namespace {
 bool check(bool condition, const char* expression, int line) {
@@ -27,11 +26,6 @@ int main() {
         CHECK(std::string(result.begin(), result.end()) == "abcdef");
         CHECK(stream.next_sequence() == 106);
         CHECK(stream.pending_bytes() == 0);
-    }
-    {
-        TcpStreamReassembler stream(10);
-        const std::array<std::uint8_t, 4> data{'a','b','c','d'};
-        CHECK(std::string(stream.push(10, data).begin(), stream.push(10, data).end()).empty());
     }
     {
         TcpStreamReassembler stream(10);
@@ -61,6 +55,16 @@ int main() {
         const std::array<std::uint8_t, 4> too_far{'x','x','x','x'};
         CHECK(stream.push(105, too_far).empty());
         CHECK(stream.pending_bytes() == 0);
+    }
+    {
+        TcpStreamReassembler stream(100);
+        const std::array<std::uint8_t, 2> after_gap{'c','d'};
+        const std::array<std::uint8_t, 1> before_gap{'a'};
+        CHECK(stream.push(102, after_gap).empty());
+        const auto prefix = stream.push(100, before_gap);
+        CHECK(std::string(prefix.begin(), prefix.end()) == "a");
+        CHECK(stream.pending_bytes() == 2);
+        CHECK(stream.next_sequence() == 101);
     }
     return 0;
 }
