@@ -3,6 +3,7 @@
 #include "wowsniffer/tcp_segment_parser.hpp"
 #include "wowsniffer/tcp_stream_reassembler.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
