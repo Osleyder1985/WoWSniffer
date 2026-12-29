@@ -111,3 +111,18 @@ The AES-GCM primitive accepts authentication tags from 12 through 16 bytes. The 
 - The decrypted body remains opaque; opcode parsing, key derivation, and live capture integration are not implemented here.
 
 This is a self-contained TrinityCore-reference component only. It is not wired into the Retail capture pipeline and does not establish compatibility with Blizzard Retail 12.1.7.71586. The public reference source shows the IV construction, 12-byte tag type and counter advancement: [WorldPacketCrypt.cpp](https://main.trinitycore.net/d8/d0e/worldpacketcrypt_8cpp_source), [AES API](https://main.trinitycore.net/d5/da3/classtrinity_1_1crypto_1_1aes).
+
+
+## TrinityCore V2 packet-key derivation
+
+A separate `TrinityCoreV2KeyDerivation` helper now derives the 32-byte packet key when the caller already has the 40-byte session key and both 32-byte challenges. It computes HMAC-SHA512 with the session key over the concatenation:
+
+1. local challenge;
+2. server challenge;
+3. the TrinityCore reference `EncryptionKeySeed`.
+
+Only the first 32 digest bytes become the AES-256 key. The helper uses Windows CNG and deliberately returns unsupported on other platforms for now. Its test uses a deterministic known-answer vector.
+
+**Important capture limitation:** the normal TrinityCore authentication path derives and stores a 40-byte session key using account authentication material. That secret is not recoverable from the two visible challenges alone. The continued-session path retrieves the existing session key from server-side storage. Consequently, a passive sniffer cannot derive this packet key from a normal PCAP alone; the helper requires the session key supplied through an authorized source. See [WorldSocket.cpp](https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Server/WorldSocket.cpp) for the session-key and packet-key flow.
+
+This is a TrinityCore-reference implementation, not evidence that Blizzard Retail 12.1.7.71586 uses the same seed, authentication exchange, or derivation.
