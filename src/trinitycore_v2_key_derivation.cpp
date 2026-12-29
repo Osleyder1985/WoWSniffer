@@ -1,7 +1,8 @@
 #include "wowsniffer/trinitycore_v2_key_derivation.hpp"
 
+#include <algorithm>
 #include <array>
-#include <limits>
+#include <new>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
