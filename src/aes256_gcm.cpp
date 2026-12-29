@@ -18,7 +18,7 @@ bool Aes256Gcm::decrypt(const Key& key, const Nonce& nonce,
                         std::span<const std::uint8_t> ciphertext,
                         const Tag& tag,
                         std::span<const std::uint8_t> associated_data,
-                        std::vector<std::uint8_t>& plaintext) noexcept {
+                        std::vector<std::uint8_t>& plaintext) {
     plaintext.clear();
 #ifdef _WIN32
     if (ciphertext.size() > std::numeric_limits<ULONG>::max() ||
@@ -46,7 +46,7 @@ bool Aes256Gcm::decrypt(const Key& key, const Nonce& nonce,
     if (status >= 0) {
         key_object = new (std::nothrow) UCHAR[key_object_size];
         if (!key_object)
-            status = STATUS_NO_MEMORY;
+            status = static_cast<NTSTATUS>(0xC0000017L);
     }
     if (status >= 0)
         status = BCryptGenerateSymmetricKey(
