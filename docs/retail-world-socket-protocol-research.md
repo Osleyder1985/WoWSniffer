@@ -54,3 +54,12 @@ This component only recognizes the initializer text. It does not prove that the 
 The TCP reassembler now annotates each emitted stream chunk with a stable connection-generation ID and whether it travels in the direction of the initial SYN sender. Direction is explicitly unknown when capture begins mid-stream and the handshake was not observed. The Retail preface tracker uses the ID and direction metadata to maintain separate client-to-server and server-to-client recognizers for each TCP connection, even when a four-tuple is later reused, with a configurable connection cap. It preserves bytes following a successfully matched initializer for a later decoder stage and does not treat unknown direction as a protocol match.
 
 This tracker is wired into the optional Npcap capture loop for diagnostic counters and post-preface byte accounting. The live loop still does not pass those bytes into a build-specific packet-header decoder or PKT writer. It also does not decide whether a flow is a Blizzard game session based on port numbers or endpoint assumptions.
+
+
+## Reference V2 frame-envelope assembler (not a Retail decoder)
+
+A separate `TrinityCoreV2FrameAssembler` now reconstructs the public TrinityCore V2 reference envelope from an already reassembled TCP stream. It treats the first 16 bytes as a 32-bit little-endian body length followed by a 12-byte opaque tag, then collects exactly the declared body bytes. The client-to-server body is kept opaque (the reference server's incoming packet path places the encrypted opcode in this body); server-to-client and client-to-server streams are kept as separate assembler instances by the caller.
+
+The component is incremental, bounded, rejects invalid/oversized lengths, and has synthetic tests for split headers/bodies, multiple frames, and invalid limits. It deliberately does not decrypt the tag/body, identify opcodes, authenticate a session, or decompress payloads. The ordinary server-to-client size limit follows the reference `Size < 0x10000` check; client-to-server uses the explicit configured cap because the reference has a special large-packet exception.
+
+**Scope warning:** this is a parser for the documented TrinityCore reference envelope only. It is not enabled as the Retail 12.1.7.71586 production decoder and must not be used to claim that Blizzard's live client/server framing has been validated. It is groundwork for testing once a build-matched capture or independent protocol specification is available.
