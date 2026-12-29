@@ -34,6 +34,8 @@ int main() {
     CHECK(std::string(out[0].payload.begin(), out[0].payload.end()) == "he");
     CHECK(out[0].direction_is_initiator.has_value());
     CHECK(*out[0].direction_is_initiator);
+    CHECK(out[0].connection_id != 0);
+    const auto first_connection_id = out[0].connection_id;
 
     std::swap(s.source_ipv4, s.destination_ipv4);
     std::swap(s.source_port, s.destination_port);
@@ -50,6 +52,7 @@ int main() {
     CHECK(out[0].source_port == 3724);
     CHECK(out[0].direction_is_initiator.has_value());
     CHECK(!*out[0].direction_is_initiator);
+    CHECK(out[0].connection_id == first_connection_id);
     CHECK(tracker.stats().connections == 1);
 
     // RST immediately discards the connection.
@@ -110,6 +113,7 @@ int main() {
     out = reused.push(s, 13);
     CHECK(out.size() == 1);
     CHECK(std::string(out[0].payload.begin(), out[0].payload.end()) == "new");
+    CHECK(out[0].connection_id != 0);
     CHECK(reused.stats().connections == 1);
 
     // An RST for an unknown tuple must not allocate a tracked connection.
