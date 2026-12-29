@@ -2,8 +2,8 @@
 
 #include <cstdint>
 #include <iostream>
-#include <string>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace {
@@ -30,7 +30,9 @@ int main() {
         return 1;
     }
 
-    const std::string combined_storage =\n        std::string(RetailConnectionPreface::server_to_client_marker) + "NEXT";\n    const std::string_view combined(combined_storage);
+    const std::string combined_storage =
+        std::string(RetailConnectionPreface::server_to_client_marker) + "NEXT";
+    const std::string_view combined(combined_storage);
     RetailConnectionPreface server(RetailDirection::server_to_client);
     const auto server_result = server.append(bytes(combined));
     if (server_result.status != PrefaceStatus::matched ||
