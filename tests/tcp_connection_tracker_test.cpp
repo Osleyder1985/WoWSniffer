@@ -91,6 +91,28 @@ int main() {
     CHECK(small.push(s, 2).empty());
     CHECK(small.stats().connections == 1);
     CHECK(small.stats().evicted_connections == 1);
+    // A new initial SYN sequence on the same four-tuple starts a fresh flow.
+    TcpConnectionTracker reused(1024, 8, 1000);
+    s.source_ipv4 = 0x0A000001U; s.destination_ipv4 = 0x0A000002U;
+    s.source_port = 52000; s.destination_port = 3724;
+    s.sequence = 9000; s.flags = 0x02; s.payload.clear();
+    CHECK(reused.push(s, 10).empty());
+    s.sequence = 9001; s.flags = 0x18; s.payload = {'o', 'l', 'd'};
+    out = reused.push(s, 11);
+    CHECK(out.size() == 1);
+    s.sequence = 12000; s.flags = 0x02; s.payload.clear();
+    CHECK(reused.push(s, 12).empty());
+    s.sequence = 12001; s.flags = 0x18; s.payload = {'n', 'e', 'w'};
+    out = reused.push(s, 13);
+    CHECK(out.size() == 1);
+    CHECK(std::string(out[0].payload.begin(), out[0].payload.end()) == "new");
+    CHECK(reused.stats().connections == 1);
+
+    // An RST for an unknown tuple must not allocate a tracked connection.
+    TcpConnectionTracker unknown_reset;
+    s.source_port = 53000; s.flags = 0x04; s.payload.clear();
+    CHECK(unknown_reset.push(s, 1).empty());
+    CHECK(unknown_reset.stats().connections == 0);
     return 0;
 }
 #undef CHECK
