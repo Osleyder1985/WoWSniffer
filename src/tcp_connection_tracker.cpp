@@ -1,6 +1,7 @@
 #include "wowsniffer/tcp_connection_tracker.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace wowsniffer {
