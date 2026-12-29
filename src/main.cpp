@@ -1,99 +1,164 @@
 #include "wowsniffer/client_build.hpp"
 
+#include <atomic>
 #include <iostream>
-#include <string_view>
+#include <limits>
+#include <string>
+#include <thread>
+#include <vector>
 
 #ifdef WOWSNIFFER_WITH_NPCAP
 #include "wowsniffer/capture.hpp"
 #endif
 
 namespace {
-void print_help(std::string_view executable) {
-    std::cout
-        << "WoWSniffer 0.2.0 (development)\n"
-        << "Supported client: World of Warcraft Retail 12.1.7.71586 (build 71586)\n"
-        << "Usage:\n"
-        << "  " << executable << " --help\n"
-        << "  " << executable << " --version\n"
-#ifdef WOWSNIFFER_WITH_NPCAP
-        << "  " << executable << " --list-interfaces\n"
-        << "  " << executable << " --analyze-pcap <file.pcap>\n"
-        << "  " << executable << " --capture <interface> --output <file.pcap> [--filter <BPF>]\n"
-#else
-        << "\nNpcap capture is not enabled in this build. Configure with -DWOWSNIFFER_WITH_NPCAP=ON.\n"
-#endif
-        << "\nCapture only traffic on systems and networks you own or are authorized to analyze.\n";
+
+void show_header() {
+    std::cout << "\n==============================================\n"
+              << "                 WoWSniffer\n"
+              << "==============================================\n"
+              << "Objetivo: WoW Retail 12.1.7.71586 (build 71586)\n"
+              << "Version: 0.2.0\n";
 }
 
-#ifndef WOWSNIFFER_WITH_NPCAP
-int capture_unavailable() {
-    std::cerr << "This build has no Npcap backend. Install the Npcap SDK and rebuild with "
-                 "-DWOWSNIFFER_WITH_NPCAP=ON.\n";
-    return 3;
+int read_choice() {
+    std::cout << "\nSelecciona una opcion: ";
+    int choice = 0;
+    if (!(std::cin >> choice)) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        return -1;
+    }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    return choice;
+}
+
+#ifdef WOWSNIFFER_WITH_NPCAP
+void show_interfaces() {
+    const auto interfaces = wowsniffer::capture_interfaces();
+    if (interfaces.empty()) {
+        std::cout << "\nNo se encontraron interfaces. Comprueba que Npcap este instalado "
+                     "y que la aplicacion tenga permisos.\n";
+        return;
+    }
+
+    std::cout << "\nInterfaces de red disponibles:\n";
+    for (std::size_t i = 0; i < interfaces.size(); ++i) {
+        std::cout << "  " << (i + 1) << ") " << interfaces[i].second
+                  << "\n     " << interfaces[i].first << "\n";
+    }
+}
+
+void start_capture() {
+    const auto interfaces = wowsniffer::capture_interfaces();
+    if (interfaces.empty()) {
+        std::cout << "\nNo hay interfaces disponibles. Instala Npcap y vuelve a intentarlo.\n";
+        return;
+    }
+
+    std::cout << "\nSelecciona la interfaz de red:\n";
+    for (std::size_t i = 0; i < interfaces.size(); ++i) {
+        std::cout << "  " << (i + 1) << ") "
+                  << (interfaces[i].second.empty() ? interfaces[i].first : interfaces[i].second)
+                  << "\n";
+    }
+    std::cout << "Numero (0 para cancelar): ";
+    std::size_t selected = 0;
+    if (!(std::cin >> selected)) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        std::cout << "Seleccion no valida.\n";
+        return;
+    }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    if (selected == 0 || selected > interfaces.size())
+        return;
+
+    std::cout << "Nombre del archivo de captura [wow-retail-12.1.7.pcap]: ";
+    std::string output;
+    std::getline(std::cin, output);
+    if (output.empty())
+        output = "wow-retail-12.1.7.pcap";
+    if (output.size() < 5 || output.substr(output.size() - 5) != ".pcap")
+        output += ".pcap";
+
+    std::atomic_bool stop{false};
+    int capture_result = 0;
+    std::cout << "\nIniciando captura. Deja esta ventana abierta.\n"
+              << "Pulsa ENTER cuando quieras detenerla.\n"
+              << "Solo se guardan paquetes capturados; la decodificacion Retail aun "
+                 "requiere validacion del protocolo.\n\n";
+    std::thread worker([&] {
+        capture_result = wowsniffer::capture_to_pcap(
+            interfaces[selected - 1].first, output, "tcp", &stop);
+    });
+    std::string line;
+    std::getline(std::cin, line);
+    stop.store(true);
+    if (worker.joinable())
+        worker.join();
+    std::cout << "\nCaptura finalizada. Resultado: "
+              << (capture_result == 0 ? "correcto" : "con errores") << "\n";
+}
+
+void analyze_capture() {
+    std::cout << "\nRuta del archivo PCAP: ";
+    std::string path;
+    std::getline(std::cin, path);
+    if (path.empty()) {
+        std::cout << "No se indico ningun archivo.\n";
+        return;
+    }
+    wowsniffer::analyze_pcap_file(path);
 }
 #endif
+
 } // namespace
 
-int main(int argc, char** argv) {
-    if (argc == 1 || std::string_view(argv[1]) == "--help" ||
-        std::string_view(argv[1]) == "-h") {
-        print_help(argv[0]);
-        return 0;
-    }
-
-    if (std::string_view(argv[1]) == "--version") {
-        const auto* profile = wowsniffer::find_client_build_profile(71586U);
-        std::cout << "WoWSniffer 0.2.0\n";
-        if (profile != nullptr) {
-            std::cout << "Supported client: Retail " << profile->version
-                      << " (build " << profile->build << ")\n";
+int main() {
+    for (;;) {
+        show_header();
 #ifdef WOWSNIFFER_WITH_NPCAP
-        std::cout << "Npcap backend: enabled (live capture and offline PCAP analysis)\n";
+        std::cout << "\n  1) Ver interfaces de red\n"
+                  << "  2) Iniciar captura de trafico\n"
+                  << "  3) Analizar archivo PCAP\n"
+                  << "  4) Informacion y compatibilidad\n"
+                  << "  0) Salir\n";
 #else
-        std::cout << "Npcap backend: disabled\n";
+        std::cout << "\n  1) Informacion y compatibilidad\n"
+                  << "  0) Salir\n"
+                  << "\nEsta compilacion no incluye el backend Npcap.\n";
 #endif
-        }
-        return 0;
-    }
-
+        const int choice = read_choice();
 #ifdef WOWSNIFFER_WITH_NPCAP
-    if (std::string_view(argv[1]) == "--analyze-pcap") {
-        if (argc != 3) {
-            std::cerr << "Usage: " << argv[0] << " --analyze-pcap <file.pcap>\n";
-            return 2;
+        switch (choice) {
+        case 1: show_interfaces(); break;
+        case 2: start_capture(); break;
+        case 3: analyze_capture(); break;
+        case 4:
+            std::cout << "\nCompatible configurado: Retail 12.1.7.71586 (71586).\n"
+                      << "La captura PCAP y el analisis TCP estan disponibles. "
+                         "La decodificacion y descifrado de paquetes Retail no se "
+                         "consideran implementados ni verificados todavia.\n";
+            break;
+        case 0: return 0;
+        default: std::cout << "Opcion no valida.\n"; break;
         }
-        return wowsniffer::analyze_pcap_file(argv[2]);
-    }
-
-    if (std::string_view(argv[1]) == "--list-interfaces") {
-        return wowsniffer::list_capture_interfaces();
-    }
-
-    if (std::string_view(argv[1]) == "--capture") {
-        if (argc < 5 || std::string_view(argv[3]) != "--output") {
-            std::cerr << "Usage: " << argv[0]
-                      << " --capture <interface> --output <file.pcap> [--filter <BPF>]\n";
-            return 2;
-        }
-
-        std::string_view filter = "tcp";
-        if (argc == 7 && std::string_view(argv[5]) == "--filter") {
-            filter = argv[6];
-        } else if (argc != 5) {
-            std::cerr << "Invalid capture arguments. Use --help.\n";
-            return 2;
-        }
-
-        return wowsniffer::capture_to_pcap(argv[2], argv[4], filter);
-    }
 #else
-    if (std::string_view(argv[1]) == "--list-interfaces" ||
-        std::string_view(argv[1]) == "--capture" ||
-        std::string_view(argv[1]) == "--analyze-pcap") {
-        return capture_unavailable();
-    }
+        if (choice == 0) return 0;
+        if (choice == 1) {
+            const auto* profile = wowsniffer::find_client_build_profile(71586U);
+            std::cout << "\n";
+            if (profile != nullptr)
+                std::cout << "Perfil configurado: Retail " << profile->version
+                          << " (build " << profile->build << ").\n";
+            std::cout << "Captura deshabilitada: esta compilacion no incluye Npcap.\n";
+        } else {
+            std::cout << "Opcion no valida.\n";
+        }
 #endif
-
-    std::cerr << "Unknown argument. Use --help.\n";
-    return 2;
+        std::cout << "\nPulsa ENTER para continuar...";
+        std::string pause;
+        std::getline(std::cin, pause);
+    }
 }
