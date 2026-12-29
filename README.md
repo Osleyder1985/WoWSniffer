@@ -8,13 +8,14 @@ A Windows-focused, passive World of Warcraft network capture and packet-file too
 
 The project builds a Windows x64 command-line executable. It includes an initial PKT 3.1 record writer and an optional Npcap backend that lists capture interfaces and saves raw captured frames to standard PCAP files.
 
-**Not implemented yet:** TCP stream reassembly, WoW session framing/opcode extraction, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
+**Not implemented yet:** packet/frame parsing, connection tracking, WoW session framing/opcode extraction, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
 
 ## Implemented
 
 - C++20 project and Windows x64 CI build.
 - Initial PKT 3.1 header and record serialization with a synthetic regression test.
 - Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
+- Initial unit-tested TCP byte-stream reassembler for a single direction of a connection.
 - GitHub Actions runs CTest before publishing the default Windows executable.
 
 ## Requirements
@@ -55,11 +56,11 @@ Capture to a PCAP file (replace the interface name with one shown above):
 .\build-npcap\Release\WoWSniffer.exe --capture "\Device\NPF_{INTERFACE-GUID}" --output session.pcap --filter "tcp"
 ```
 
-Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you know the relevant ports or hosts. Capturing all TCP traffic can collect unrelated and sensitive data.
+Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you know the relevant ports or hosts. The backend opens interfaces in non-promiscuous mode by default. Capturing broad TCP traffic can still collect unrelated and sensitive data.
 
 ## Next protocol stage
 
-The capture backend deliberately writes PCAP, not PKT. The next implementation stage is a tested TCP stream reassembler that handles sequence numbers, retransmissions, out-of-order segments, and multiple concurrent connections. Only after that should WoW framing/opcodes be decoded and emitted through the PKT writer.
+The capture backend deliberately writes PCAP, not PKT. The current reassembler handles out-of-order bytes, duplicate/retransmitted data, overlaps, 32-bit sequence wraparound, and a bounded pending buffer for one direction of one connection. It does not yet parse frames, track connection tuples or lifecycle, report/resolve permanent gaps, or handle IPv6. See [TCP reassembly design](docs/tcp-reassembly.md). WoW framing/opcodes and PKT conversion remain later stages.
 
 ## Privacy
 
