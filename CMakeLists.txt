@@ -34,9 +34,9 @@ if(WOWSNIFFER_WITH_NPCAP)
     endif()
 
     find_path(NPCAP_INCLUDE_DIR NAMES pcap.h
-        HINTS "$ENV{NPCAP_SDK}/Include" "C:/Npcap SDK/Include")
+        HINTS "${NPCAP_SDK}/Include" "$ENV{NPCAP_SDK}/Include" "C:/Npcap SDK/Include")
     find_library(NPCAP_WPCAP_LIBRARY NAMES wpcap
-        HINTS "$ENV{NPCAP_SDK}/Lib/x64" "C:/Npcap SDK/Lib/x64")
+        HINTS "${NPCAP_SDK}/Lib/x64" "$ENV{NPCAP_SDK}/Lib/x64" "C:/Npcap SDK/Lib/x64")
     find_library(NPCAP_PACKET_LIBRARY NAMES Packet
         HINTS "$ENV{NPCAP_SDK}/Lib/x64" "C:/Npcap SDK/Lib/x64")
 
