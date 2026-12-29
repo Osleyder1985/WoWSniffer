@@ -82,3 +82,6 @@ Packet captures can contain account identifiers, character names, chat, and othe
 ## License
 
 License selection is pending. No third-party Ymir source code is included in this project.
+
+
+The isolated TrinityCore V2 key-derivation helper requires an externally supplied 40-byte session key and the two challenges; it cannot recover the secret from a passive PCAP. It is not enabled for Retail 12.1.7.71586.
