@@ -9,6 +9,7 @@ add_executable(WoWSniffer
     src/pkt_writer.cpp
     src/tcp_stream_reassembler.cpp
     src/tcp_segment_parser.cpp
+    src/tcp_connection_tracker.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -79,4 +80,13 @@ if(BUILD_TESTING)
     target_compile_features(tcp_segment_parser_test PRIVATE cxx_std_20)
     target_include_directories(tcp_segment_parser_test PRIVATE include)
     add_test(NAME tcp_segment_parser_test COMMAND tcp_segment_parser_test)
+
+    add_executable(tcp_connection_tracker_test
+        tests/tcp_connection_tracker_test.cpp
+        src/tcp_connection_tracker.cpp
+        src/tcp_stream_reassembler.cpp
+    )
+    target_compile_features(tcp_connection_tracker_test PRIVATE cxx_std_20)
+    target_include_directories(tcp_connection_tracker_test PRIVATE include)
+    add_test(NAME tcp_connection_tracker_test COMMAND tcp_connection_tracker_test)
 endif()
