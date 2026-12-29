@@ -12,10 +12,8 @@ struct ClientBuildProfile {
     std::uint32_t opcode_dictionary_build;
 };
 
-// These entries identify known WPP opcode-dictionary baselines. They do not
-// imply that live stream framing, encryption, or opcode extraction is implemented.
-inline constexpr std::array<ClientBuildProfile, 2> client_build_profiles{{
-    {67823U, "12.0.5", 66741U},
+// WoWSniffer intentionally supports one client build only.
+inline constexpr std::array<ClientBuildProfile, 1> client_build_profiles{{
     {71586U, "12.1.7", 71138U},
 }};
 
