@@ -81,6 +81,8 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(
 
     Connection& connection = it->second;
     connection.last_seen_ms = timestamp_ms;
+    if (syn && !ack)
+        connection.initiator = source;
     Direction& direction = forward ? connection.first_to_second
                                    : connection.second_to_first;
 
@@ -104,6 +106,8 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(
             result.destination_ipv4 = segment.destination_ipv4;
             result.source_port = segment.source_port;
             result.destination_port = segment.destination_port;
+            if (connection.initiator.has_value())
+                result.direction_is_initiator = (source == *connection.initiator);
             result.payload = std::move(bytes);
             output.push_back(std::move(result));
         }
