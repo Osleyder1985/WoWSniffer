@@ -15,7 +15,7 @@ The project builds a Windows x64 command-line executable. It includes an initial
 ## Implemented
 
 - A single supported-client profile: Retail 12.1.7.71586 (build 71586), mapped to WowPacketParser opcode-dictionary baseline 71138. This is version-selection metadata, not yet a live Retail decoder. See [Retail 12.1.7.71586 research](docs/retail-12.1.7.71586.md).
-- Incremental recognizer and tests for the two direction-specific V2 connection-preface markers in the public TrinityCore reference. This validates only the clear-text preface, not production-service compatibility or packet decryption. Research notes on the reference encrypted header, per-connection state, compression, and why WPP input parsing is not live capture decoding: [world-socket protocol research](docs/retail-world-socket-protocol-research.md).
+- Incremental recognizer and bounded per-flow tracker for the two direction-specific V2 connection-preface markers in the public TrinityCore reference. The TCP tracker exposes the initial-SYN direction when known, allowing independent client/server preface state; bytes after a matched marker are surfaced for the next stage. This validates only the clear-text reference marker, not production-service compatibility or packet decryption. Research notes on the reference encrypted header, per-connection state, compression, and why WPP input parsing is not live capture decoding: [world-socket protocol research](docs/retail-world-socket-protocol-research.md).
 - C++20 project and Windows x64 CI build.
 - Initial PKT 3.1 header and record serialization with a synthetic regression test.
 - Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
@@ -67,7 +67,7 @@ Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you k
 
 ## Next protocol stage
 
-The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. Reassembled bytes are currently counted, not yet passed through the Retail 12.1.7.71586 header/crypto profile or written to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
+The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. The reusable protocol layer now tracks the V2 preface independently per flow and direction, but the live capture loop does not yet forward those post-preface bytes into a build-specific header/crypto decoder or write them to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
 
 ## Privacy
 
