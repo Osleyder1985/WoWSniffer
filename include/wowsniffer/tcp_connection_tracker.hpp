@@ -16,6 +16,7 @@ struct ReassembledTcpData {
     std::uint32_t destination_ipv4{};
     std::uint16_t source_port{};
     std::uint16_t destination_port{};
+    std::uint64_t connection_id{};
     // True when this data travels in the direction of the initial SYN sender;
     // false for the reverse direction; unset if capture began mid-stream.
     std::optional<bool> direction_is_initiator;
@@ -66,6 +67,7 @@ private:
         bool fin_seen{};
     };
     struct Connection {
+        std::uint64_t id{};
         std::optional<Endpoint> initiator;
         Direction first_to_second;
         Direction second_to_first;
@@ -82,6 +84,7 @@ private:
     std::uint64_t evicted_connections_{};
     std::uint64_t closed_connections_{};
     std::uint64_t reset_connections_{};
+    std::uint64_t next_connection_id_{1};
     std::map<FlowKey, Connection> connections_;
 };
 
