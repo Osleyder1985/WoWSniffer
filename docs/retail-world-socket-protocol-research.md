@@ -41,3 +41,9 @@ The implementation should be staged as follows:
 The repository currently has TCP reassembly, TCP connection tracking, a generic bounded frame assembler, PKT serialization, and build metadata for Retail 12.1.7.71586. It does **not** yet implement the connection preface parser, a Retail 12.1.7.71586 wire-header decoder, session cryptography, compression decoding, or PCAP-to-PKT conversion.
 
 Without a representative capture or a separately documented, independently verifiable protocol specification for the target client, those missing details must remain unimplemented rather than be filled with assumptions.
+
+## Implemented preface recognizer
+
+WoWSniffer now contains a bounded, incremental recognizer for the two clear-text V2 initializer markers shown in TrinityCore's public `WorldSocket.cpp`. It keeps the client-to-server and server-to-client markers distinct, accepts split TCP stream delivery, rejects a marker for the wrong direction, and reports how many bytes of the supplied span belong to the preface so a caller can preserve trailing bytes for the next protocol stage. Synthetic unit tests cover these cases.
+
+This component only recognizes the initializer text. It does not prove that the live Blizzard service uses an identical initializer, identify a client build from the marker, decrypt packet headers, derive session keys, or decode opcodes. Those remain separate tasks and must not be inferred from a successful preface match.
