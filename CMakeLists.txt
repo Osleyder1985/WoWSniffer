@@ -15,6 +15,7 @@ add_executable(WoWSniffer
     src/retail_connection_preface_tracker.cpp
     src/trinitycore_v2_frame_assembler.cpp
     src/aes256_gcm.cpp
+    src/trinitycore_v2_nonce_sequence.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -149,4 +150,13 @@ if(BUILD_TESTING)
         target_link_libraries(aes256_gcm_test PRIVATE bcrypt)
     endif()
     add_test(NAME aes256_gcm_test COMMAND aes256_gcm_test)
+
+    add_executable(trinitycore_v2_nonce_sequence_test
+        tests/trinitycore_v2_nonce_sequence_test.cpp
+        src/trinitycore_v2_nonce_sequence.cpp
+    )
+    target_compile_features(trinitycore_v2_nonce_sequence_test PRIVATE cxx_std_20)
+    target_include_directories(trinitycore_v2_nonce_sequence_test PRIVATE include)
+    add_test(NAME trinitycore_v2_nonce_sequence_test
+        COMMAND trinitycore_v2_nonce_sequence_test)
 endif()
