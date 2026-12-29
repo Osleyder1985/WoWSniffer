@@ -29,7 +29,7 @@ References:
 The implementation should be staged as follows:
 
 - Keep TCP capture and bidirectional reassembly independent from the game protocol.
-- Add a connection-scoped protocol state machine for the connection preface and authentication/encryption transition.
+- Maintain connection-scoped protocol state for each direction, beginning with the connection preface and later modeling the authentication/encryption transition.
 - Define a versioned packet-header decoder interface; do not hard-code a guessed Retail header format into the generic assembler.
 - Keep cryptographic state directional and per connection. Do not log or persist session secrets.
 - Decode/decompress only after the relevant framing and cryptographic steps have been positively identified.
@@ -38,7 +38,7 @@ The implementation should be staged as follows:
 
 ## Current status
 
-The repository currently has TCP reassembly, TCP connection tracking, a generic bounded frame assembler, PKT serialization, and build metadata for Retail 12.1.7.71586. It does **not** yet implement the connection preface parser, a Retail 12.1.7.71586 wire-header decoder, session cryptography, compression decoding, or PCAP-to-PKT conversion.
+The repository currently has TCP reassembly, TCP connection tracking, a generic bounded frame assembler, PKT serialization, and build metadata for Retail 12.1.7.71586. It implements the reference connection-preface recognizer and per-flow/per-direction preface state. It does **not** yet implement a Retail 12.1.7.71586 wire-header decoder, session cryptography, compression decoding, or PCAP-to-PKT conversion.
 
 Without a representative capture or a separately documented, independently verifiable protocol specification for the target client, those missing details must remain unimplemented rather than be filled with assumptions.
 
@@ -47,3 +47,10 @@ Without a representative capture or a separately documented, independently verif
 WoWSniffer now contains a bounded, incremental recognizer for the two clear-text V2 initializer markers shown in TrinityCore's public `WorldSocket.cpp`. It keeps the client-to-server and server-to-client markers distinct, accepts split TCP stream delivery, rejects a marker for the wrong direction, and reports how many bytes of the supplied span belong to the preface so a caller can preserve trailing bytes for the next protocol stage. Synthetic unit tests cover these cases.
 
 This component only recognizes the initializer text. It does not prove that the live Blizzard service uses an identical initializer, identify a client build from the marker, decrypt packet headers, derive session keys, or decode opcodes. Those remain separate tasks and must not be inferred from a successful preface match.
+
+
+## Per-flow preface state
+
+The TCP reassembler now annotates each emitted stream chunk with whether it travels in the direction of the initial SYN sender. This value is explicitly unknown when capture begins mid-stream and the handshake was not observed. The Retail preface tracker uses that metadata to maintain separate client-to-server and server-to-client recognizers for each four-tuple, with a configurable connection cap. It preserves bytes following a successfully matched initializer for a later decoder stage and does not treat unknown direction as a protocol match.
+
+This tracker is a reusable protocol component; it is not yet wired into the optional Npcap capture loop. It also does not decide whether a flow is a Blizzard game session based on port numbers or endpoint assumptions.
