@@ -77,6 +77,9 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(
         if (connections_.size() >= max_connections_)
             evict_oldest();
         it = connections_.try_emplace(key).first;
+        it->second.id = next_connection_id_++;
+        if (next_connection_id_ == 0)
+            next_connection_id_ = 1;
     }
 
     Connection& connection = it->second;
@@ -106,6 +109,7 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(
             result.destination_ipv4 = segment.destination_ipv4;
             result.source_port = segment.source_port;
             result.destination_port = segment.destination_port;
+            result.connection_id = connection.id;
             if (connection.initiator.has_value())
                 result.direction_is_initiator = (source == *connection.initiator);
             result.payload = std::move(bytes);
