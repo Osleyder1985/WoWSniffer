@@ -24,7 +24,10 @@ std::vector<WoWFrame> WoWFrameAssembler::append(
         return {};
     }
 
-    compact();
+    if (read_offset_ != 0) {
+        buffer_.erase(buffer_.begin(),\n                      buffer_.begin() + static_cast<std::ptrdiff_t>(read_offset_));
+        read_offset_ = 0;
+    }
     buffer_.insert(buffer_.end(), bytes.begin(), bytes.end());
 
     std::vector<WoWFrame> frames;
@@ -40,7 +43,6 @@ std::vector<WoWFrame> WoWFrameAssembler::append(
             decoded.header.payload_size > max_frame_size_ ||
             decoded.header.header_size > max_frame_size_ - decoded.header.payload_size) {
             failed_ = true;
-            frames.clear();
             return frames;
         }
 
