@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
-#include <vector>
+#include <utility>
 
 namespace {
 bool check(bool value, const char* expr, int line) {
@@ -16,7 +16,7 @@ bool check(bool value, const char* expr, int line) {
 
 int main() {
     using namespace wowsniffer;
-    TcpConnectionTracker tracker;
+    TcpConnectionTracker tracker(1024, 8, 1000);
     TcpSegment s{};
     s.source_ipv4 = 0x0A000001U;
     s.destination_ipv4 = 0x0A000002U;
@@ -24,39 +24,73 @@ int main() {
     s.destination_port = 3724;
     s.sequence = 1000;
     s.flags = 0x02; // SYN
-    CHECK(tracker.push(s).empty());
+    CHECK(tracker.push(s, 100).empty());
 
     s.sequence = 1001;
     s.flags = 0x18; // PSH + ACK
     s.payload = {'h', 'e'};
-    auto out = tracker.push(s);
+    auto out = tracker.push(s, 110);
     CHECK(out.size() == 1);
     CHECK(std::string(out[0].payload.begin(), out[0].payload.end()) == "he");
 
-    // Reverse direction is a separate stream, even for the same connection.
     std::swap(s.source_ipv4, s.destination_ipv4);
     std::swap(s.source_port, s.destination_port);
     s.sequence = 7000;
     s.flags = 0x12; // SYN + ACK
     s.payload.clear();
-    CHECK(tracker.push(s).empty());
+    CHECK(tracker.push(s, 120).empty());
     s.sequence = 7001;
     s.flags = 0x18;
     s.payload = {'o', 'k'};
-    out = tracker.push(s);
+    out = tracker.push(s, 130);
     CHECK(out.size() == 1);
     CHECK(std::string(out[0].payload.begin(), out[0].payload.end()) == "ok");
     CHECK(out[0].source_port == 3724);
+    CHECK(tracker.stats().connections == 1);
 
-    // A second 4-tuple is tracked independently.
-    s.destination_port = 50001;
-    s.sequence = 900;
-    s.payload = {'x'};
-    out = tracker.push(s);
-    CHECK(out.size() == 1);
-    const auto stats = tracker.stats();
-    CHECK(stats.connections == 2);
-    CHECK(stats.directions_initialized == 3);
+    // RST immediately discards the connection.
+    s.flags = 0x14; // RST + ACK
+    s.payload.clear();
+    CHECK(tracker.push(s, 140).empty());
+    CHECK(tracker.stats().connections == 0);
+    CHECK(tracker.stats().reset_connections == 1);
+
+    // Two FINs close a connection; retransmitted SYN does not reset it.
+    s.source_ipv4 = 0x0A000001U; s.destination_ipv4 = 0x0A000002U;
+    s.source_port = 50000; s.destination_port = 3724;
+    s.sequence = 2000; s.flags = 0x02;
+    CHECK(tracker.push(s, 200).empty());
+    CHECK(tracker.push(s, 201).empty()); // same SYN sequence
+    s.sequence = 2001; s.flags = 0x11; // FIN + ACK
+    CHECK(tracker.push(s, 210).empty());
+    std::swap(s.source_ipv4, s.destination_ipv4);
+    std::swap(s.source_port, s.destination_port);
+    s.sequence = 8000; s.flags = 0x11;
+    CHECK(tracker.push(s, 220).empty());
+    CHECK(tracker.stats().connections == 0);
+    CHECK(tracker.stats().closed_connections == 1);
+
+    // Idle timeout removes abandoned flows.
+    s.source_ipv4 = 0x0A000001U; s.destination_ipv4 = 0x0A000002U;
+    s.source_port = 50001; s.destination_port = 3724;
+    s.sequence = 3000; s.flags = 0x02;
+    CHECK(tracker.push(s, 300).empty());
+    s.source_port = 50002;
+    CHECK(tracker.push(s, 400).empty());
+    CHECK(tracker.stats().connections == 2);
+    s.source_port = 50003;
+    CHECK(tracker.push(s, 1501).empty());
+    CHECK(tracker.stats().expired_connections == 2);
+    CHECK(tracker.stats().connections == 1);
+
+    // Capacity limit evicts the least recently active connection.
+    TcpConnectionTracker small(128, 1, 0);
+    s.source_port = 51000; s.sequence = 1; s.flags = 0x02;
+    CHECK(small.push(s, 1).empty());
+    s.source_port = 51001;
+    CHECK(small.push(s, 2).empty());
+    CHECK(small.stats().connections == 1);
+    CHECK(small.stats().evicted_connections == 1);
     return 0;
 }
 #undef CHECK
