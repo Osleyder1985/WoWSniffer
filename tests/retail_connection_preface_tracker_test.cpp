@@ -15,6 +15,7 @@ int main() {
     client.source_port = 50000;
     client.destination_port = 3724;
     client.direction_is_initiator = true;
+    client.connection_id = 77;
 
     const auto marker = RetailConnectionPreface::client_to_server_marker;
     client.payload.assign(marker.begin(), marker.begin() + 10);
@@ -56,8 +57,19 @@ int main() {
         return 1;
     }
 
+    // Reusing the same four-tuple must not inherit the previous session's
+    // already-matched preface state.
+    ReassembledTcpData reused = client;
+    reused.connection_id = 78;
+    reused.payload = {'X'};
+    const auto reused_result = tracker.push(reused);
+    if (!reused_result || reused_result->status != RetailStreamStatus::not_retail) {
+        std::cerr << "A reused TCP tuple inherited stale preface state\\n";
+        return 1;
+    }
+
     const auto stats = tracker.stats();
-    if (stats.matched_directions != 2 || stats.tracked_connections != 1) {
+    if (stats.matched_directions != 2 || stats.tracked_connections != 2) {
         std::cerr << "Preface tracker statistics failed\n";
         return 1;
     }
