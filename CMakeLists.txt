@@ -7,6 +7,7 @@ option(WOWSNIFFER_WITH_NPCAP "Build the optional Npcap live-capture backend" OFF
 add_executable(WoWSniffer
     src/main.cpp
     src/pkt_writer.cpp
+    src/tcp_stream_reassembler.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -61,4 +62,12 @@ if(BUILD_TESTING)
     target_compile_features(pkt_writer_test PRIVATE cxx_std_20)
     target_include_directories(pkt_writer_test PRIVATE include)
     add_test(NAME pkt_writer_test COMMAND pkt_writer_test)
+
+    add_executable(tcp_stream_reassembler_test
+        tests/tcp_stream_reassembler_test.cpp
+        src/tcp_stream_reassembler.cpp
+    )
+    target_compile_features(tcp_stream_reassembler_test PRIVATE cxx_std_20)
+    target_include_directories(tcp_stream_reassembler_test PRIVATE include)
+    add_test(NAME tcp_stream_reassembler_test COMMAND tcp_stream_reassembler_test)
 endif()
