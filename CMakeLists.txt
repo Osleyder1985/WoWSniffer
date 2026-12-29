@@ -20,6 +20,10 @@ add_executable(WoWSniffer
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
 target_include_directories(WoWSniffer PRIVATE include)
 
+if(WIN32)
+    target_link_libraries(WoWSniffer PRIVATE bcrypt)
+endif()
+
 if(WOWSNIFFER_WITH_NPCAP)
     if(NOT WIN32)
         message(FATAL_ERROR "The Npcap backend is currently supported on Windows only.")
@@ -45,7 +49,6 @@ if(WOWSNIFFER_WITH_NPCAP)
         "${NPCAP_PACKET_LIBRARY}"
         ws2_32
         iphlpapi
-        bcrypt
     )
 endif()
 
@@ -135,7 +138,6 @@ if(BUILD_TESTING)
     target_include_directories(trinitycore_v2_frame_assembler_test PRIVATE include)
     add_test(NAME trinitycore_v2_frame_assembler_test
         COMMAND trinitycore_v2_frame_assembler_test)
-endif()
 
     add_executable(aes256_gcm_test
         tests/aes256_gcm_test.cpp
@@ -147,3 +149,4 @@ endif()
         target_link_libraries(aes256_gcm_test PRIVATE bcrypt)
     endif()
     add_test(NAME aes256_gcm_test COMMAND aes256_gcm_test)
+endif()
