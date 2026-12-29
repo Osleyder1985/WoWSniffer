@@ -49,6 +49,7 @@ int main() {
     server.source_port = client.destination_port;
     server.destination_port = client.source_port;
     server.direction_is_initiator = false;
+    server.connection_id = client.connection_id;
     const auto server_marker = RetailConnectionPreface::server_to_client_marker;
     server.payload.assign(server_marker.begin(), server_marker.end());
     auto response = tracker.push(server);
