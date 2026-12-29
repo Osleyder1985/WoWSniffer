@@ -85,3 +85,6 @@ License selection is pending. No third-party Ymir source code is included in thi
 
 
 The isolated TrinityCore V2 key-derivation helper requires an externally supplied 40-byte session key and the two challenges; it cannot recover the secret from a passive PCAP. It is not enabled for Retail 12.1.7.71586.
+
+
+An isolated TrinityCore V2 authentication-state tracker models the transition from authentication to awaiting the encryption ACK and then encrypted traffic. It requires the caller to identify the ACK; it does not parse or infer Retail handshake packets.
