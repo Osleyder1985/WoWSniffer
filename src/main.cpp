@@ -4,9 +4,9 @@
 namespace {
 void print_help(std::string_view executable) {
     std::cout
-        << "WoWSniffer 0.1.0 (development scaffold)\\n"
-        << "Usage: " << executable << " [--help] [--version]\\n\\n"
-        << "Capture and .pkt writing are not implemented in this build.\\n";
+        << "WoWSniffer 0.1.0 (development scaffold)\n"
+        << "Usage: " << executable << " [--help] [--version]\n\n"
+        << "Capture and .pkt writing are not implemented in this build.\n";
 }
 }
 
@@ -18,10 +18,10 @@ int main(int argc, char** argv) {
     }
 
     if (std::string_view(argv[1]) == "--version") {
-        std::cout << "WoWSniffer 0.1.0\\n";
+        std::cout << "WoWSniffer 0.1.0\n";
         return 0;
     }
 
-    std::cerr << "Unknown argument. Use --help.\\n";
+    std::cerr << "Unknown argument. Use --help.\n";
     return 2;
 }
