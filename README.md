@@ -12,6 +12,8 @@ The project builds a Windows x64 command-line executable. It includes an initial
 
 ## Implemented
 
+- Build-profile metadata for Retail 12.0.5.67823 and 12.1.7.71586, with tests confirming the corresponding WowPacketParser opcode-dictionary baselines (66741 and 71138). This is version selection metadata, not yet a live Retail decoder. See [Retail 12.1.7.71586 research](docs/retail-12.1.7.71586.md).
+
 - C++20 project and Windows x64 CI build.
 - Initial PKT 3.1 header and record serialization with a synthetic regression test.
 - Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
