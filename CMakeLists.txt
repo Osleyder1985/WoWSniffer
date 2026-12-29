@@ -14,6 +14,7 @@ add_executable(WoWSniffer
     src/retail_connection_preface.cpp
     src/retail_connection_preface_tracker.cpp
     src/trinitycore_v2_frame_assembler.cpp
+    src/aes256_gcm.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -44,6 +45,7 @@ if(WOWSNIFFER_WITH_NPCAP)
         "${NPCAP_PACKET_LIBRARY}"
         ws2_32
         iphlpapi
+        bcrypt
     )
 endif()
 
@@ -134,3 +136,14 @@ if(BUILD_TESTING)
     add_test(NAME trinitycore_v2_frame_assembler_test
         COMMAND trinitycore_v2_frame_assembler_test)
 endif()
+
+    add_executable(aes256_gcm_test
+        tests/aes256_gcm_test.cpp
+        src/aes256_gcm.cpp
+    )
+    target_compile_features(aes256_gcm_test PRIVATE cxx_std_20)
+    target_include_directories(aes256_gcm_test PRIVATE include)
+    if(WIN32)
+        target_link_libraries(aes256_gcm_test PRIVATE bcrypt)
+    endif()
+    add_test(NAME aes256_gcm_test COMMAND aes256_gcm_test)
