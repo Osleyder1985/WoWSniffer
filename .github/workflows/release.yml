@@ -8,8 +8,7 @@ on:
         required: true
         default: v0.3.0
   push:
-    tags:
-      - "v*"
+    branches: [main]
 
 permissions:
   contents: write
@@ -20,6 +19,7 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Download Npcap SDK
         shell: pwsh
         run: |
@@ -47,5 +47,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.event.inputs.tag }}"
-          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "${{ github.ref_name }}" }
-          gh release create $tag "build/Release/WoWSniffer.exe" --repo "${{ github.repository }}" --target main --title "WoWSniffer $tag" --notes "Windows x64 interactive console build. Target: World of Warcraft Retail 12.1.7.71586 (build 71586). Npcap driver must be installed separately. This release captures TCP traffic to PCAP; Retail packet decoding/decryption is not yet claimed as supported."
+          if ([string]::IsNullOrWhiteSpace($tag)) { $tag = "v0.3.0" }
+          $notes = "Windows x64 interactive console build. Target: World of Warcraft Retail 12.1.7.71586 (build 71586). Npcap driver must be installed separately. This release captures TCP traffic to PCAP; Retail packet decoding/decryption is not yet claimed as supported."
+          gh release view $tag --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "build/Release/WoWSniffer.exe" --repo "${{ github.repository }}" --clobber
+          } else {
+            gh release create $tag "build/Release/WoWSniffer.exe" --repo "${{ github.repository }}" --target main --title "WoWSniffer $tag" --notes $notes
+          }
