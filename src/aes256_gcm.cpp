@@ -1,6 +1,8 @@
 #include "wowsniffer/aes256_gcm.hpp"
 
 #include <limits>
+#include <new>
+#include <utility>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
