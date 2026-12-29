@@ -14,11 +14,14 @@
 #include <optional>
 #include <algorithm>
 #ifdef _WIN32
+#include <winsock2.h>
 #include <windows.h>
 #include <tlhelp32.h>
 #include <iphlpapi.h>
 #include <ws2tcpip.h>
+#include <winver.h>
 #include <cwctype>
+#include <cwchar>
 #endif
 
 namespace {
@@ -33,6 +36,40 @@ namespace wowsniffer {
 
 #ifdef _WIN32
 namespace {
+bool is_supported_file_version(const std::wstring& path) {
+    DWORD ignored = 0;
+    const DWORD size = GetFileVersionInfoSizeW(path.c_str(), &ignored);
+    if (size == 0) return false;
+    std::vector<std::uint8_t> data(size);
+    if (!GetFileVersionInfoW(path.c_str(), 0, size, data.data())) return false;
+    struct Translation { WORD language; WORD code_page; };
+    Translation* translations = nullptr;
+    UINT translation_size = 0;
+    if (!VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation",
+                        reinterpret_cast<void**>(&translations), &translation_size) ||
+        translation_size < sizeof(Translation)) return false;
+    const auto count = translation_size / sizeof(Translation);
+    for (UINT i = 0; i < count; ++i) {
+        wchar_t key[96]{};
+        swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\FileVersion",
+                   translations[i].language, translations[i].code_page);
+        wchar_t* value = nullptr;
+        UINT value_length = 0;
+        if (!VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&value), &value_length) ||
+            value == nullptr || value_length == 0) {
+            swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\ProductVersion",
+                       translations[i].language, translations[i].code_page);
+            if (!VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&value), &value_length) ||
+                value == nullptr || value_length == 0) continue;
+        }
+        unsigned major = 0, minor = 0, patch = 0, build = 0;
+        if (swscanf_s(value, L"%u.%u.%u.%u", &major, &minor, &patch, &build) == 4 &&
+            major == 12 && minor == 1 && patch == 7 && build == 71586)
+            return true;
+    }
+    return false;
+}
+
 std::optional<DWORD> find_retail_pid() {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return std::nullopt;
@@ -52,7 +89,8 @@ std::optional<DWORD> find_retail_pid() {
             std::wstring full(path.data(), length);
             std::transform(full.begin(), full.end(), full.begin(),
                 [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
-            if (full.find(L"\\_retail_\\wow.exe") != std::wstring::npos) {
+            if (full.find(L"\\_retail_\\wow.exe") != std::wstring::npos &&
+                is_supported_file_version(full)) {
                 found = entry.th32ProcessID;
                 break;
             }
@@ -67,6 +105,54 @@ std::string ipv4_string(DWORD address) {
     char text[INET_ADDRSTRLEN]{};
     return InetNtopA(AF_INET, &value, text, sizeof(text)) ? text : "";
 }
+}
+std::optional<unsigned long> detect_wow_retail_process() {
+    const auto pid = find_retail_pid();
+    if (!pid) return std::nullopt;
+    return static_cast<unsigned long>(*pid);
+}
+std::vector<DetectedWowConnection> detect_wow_retail_connections(unsigned long process_id) {
+    std::vector<DetectedWowConnection> result;
+    ULONG bytes = 0;
+    DWORD status = GetExtendedTcpTable(nullptr, &bytes, FALSE, AF_INET,
+                                       TCP_TABLE_OWNER_PID_ALL, 0);
+    if (status != ERROR_INSUFFICIENT_BUFFER || bytes == 0) return result;
+    std::vector<std::uint8_t> storage(bytes);
+    auto* table = reinterpret_cast<PMIB_TCPTABLE_OWNER_PID>(storage.data());
+    status = GetExtendedTcpTable(table, &bytes, FALSE, AF_INET,
+                                 TCP_TABLE_OWNER_PID_ALL, 0);
+    if (status != NO_ERROR) return result;
+    char error[PCAP_ERRBUF_SIZE]{};
+    pcap_if_t* devices = nullptr;
+    if (pcap_findalldevs(&devices, error) == -1) return result;
+    for (DWORD i = 0; i < table->dwNumEntries; ++i) {
+        const auto& row = table->table[i];
+        if (row.dwOwningPid != process_id ||
+            row.dwState == MIB_TCP_STATE_CLOSED ||
+            row.dwState == MIB_TCP_STATE_LISTEN ||
+            row.dwState == MIB_TCP_STATE_TIME_WAIT) continue;
+        const auto local = ipv4_string(row.dwLocalAddr);
+        const auto remote = ipv4_string(row.dwRemoteAddr);
+        const auto local_port = ntohs(static_cast<u_short>(row.dwLocalPort));
+        const auto remote_port = ntohs(static_cast<u_short>(row.dwRemotePort));
+        if (local.empty() || remote.empty() || remote_port == 0) continue;
+        for (auto* dev = devices; dev; dev = dev->next) {
+            bool matched = false;
+            for (auto* addr = dev->addresses; addr; addr = addr->next) {
+                if (!addr->addr || addr->addr->sa_family != AF_INET) continue;
+                const auto* v4 = reinterpret_cast<const sockaddr_in*>(addr->addr);
+                if (ipv4_string(v4->sin_addr.s_addr) == local) { matched = true; break; }
+            }
+            if (matched) {
+                result.push_back(DetectedWowConnection{process_id,
+                    dev->name ? dev->name : "", dev->description ? dev->description : "",
+                    local, remote, local_port, remote_port});
+                break;
+            }
+        }
+    }
+    if (devices) pcap_freealldevs(devices);
+    return result;
 }
 #endif
 
@@ -232,10 +318,11 @@ int analyze_pcap_file(std::string_view input_path) {
 int capture_to_pcap(std::string_view interface_name,
                     std::string_view output_path,
                     std::string_view bpf_filter,
-                    const std::atomic_bool* external_stop) {
+                    const std::atomic_bool* external_stop,
+                    unsigned long owner_process_id) {
     const std::string device_name(interface_name);
     const std::string file_name(output_path);
-    const std::string filter_text(bpf_filter);
+    const std::string filter_text = owner_process_id != 0 ? "tcp" : std::string(bpf_filter);
 
     char error_buffer[PCAP_ERRBUF_SIZE]{};
     pcap_t* handle = pcap_open_live(device_name.c_str(), 65536, 0, 1000, error_buffer);
@@ -283,23 +370,55 @@ int capture_to_pcap(std::string_view interface_name,
     std::uint64_t post_preface_bytes = 0;
     TcpConnectionTracker tracker;
     RetailConnectionPrefaceTracker preface_tracker;
+    std::vector<DetectedWowConnection> watched_connections;
+    auto next_connection_refresh = std::chrono::steady_clock::now();
     while (!stop_requested && (external_stop == nullptr || !external_stop->load())) {
+        if (owner_process_id != 0 && std::chrono::steady_clock::now() >= next_connection_refresh) {
+            const auto current = detect_wow_retail_connections(owner_process_id);
+            for (const auto& candidate : current) {
+                const bool known = std::any_of(watched_connections.begin(), watched_connections.end(),
+                    [&](const auto& item) { return item.local_address == candidate.local_address &&
+                        item.remote_address == candidate.remote_address &&
+                        item.local_port == candidate.local_port && item.remote_port == candidate.remote_port; });
+                if (!known) {
+                    watched_connections.push_back(candidate);
+                    std::cout << "Nueva conexion WoW: " << candidate.local_address << ":"
+                              << candidate.local_port << " <-> " << candidate.remote_address
+                              << ":" << candidate.remote_port << "\n";
+                }
+            }
+            next_connection_refresh = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+        }
         pcap_pkthdr* packet_header = nullptr;
         const u_char* packet_data = nullptr;
         const int status = pcap_next_ex(handle, &packet_header, &packet_data);
         if (status == 1) {
-            pcap_dump(reinterpret_cast<u_char*>(dumper), packet_header, packet_data);
-            ++captured_frames;
-
+            bool belongs_to_wow = owner_process_id == 0;
             TcpSegment segment;
             const auto frame = std::span<const std::uint8_t>(
                 reinterpret_cast<const std::uint8_t*>(packet_data),
                 static_cast<std::size_t>(packet_header->caplen));
             if (parse_tcp_segment(link_type, frame, segment)) {
                 ++parsed_tcp_segments;
+                if (owner_process_id != 0) {
+                    const auto source_ip = ipv4_string(htonl(segment.source_ipv4));
+                    const auto destination_ip = ipv4_string(htonl(segment.destination_ipv4));
+                    belongs_to_wow = std::any_of(watched_connections.begin(), watched_connections.end(),
+                        [&](const auto& item) {
+                            return (source_ip == item.local_address && destination_ip == item.remote_address &&
+                                    segment.source_port == item.local_port && segment.destination_port == item.remote_port) ||
+                                   (source_ip == item.remote_address && destination_ip == item.local_address &&
+                                    segment.source_port == item.remote_port && segment.destination_port == item.local_port);
+                        });
+                }
+                if (belongs_to_wow) {
+                    pcap_dump(reinterpret_cast<u_char*>(dumper), packet_header, packet_data);
+                    ++captured_frames;
+                }
                 const auto timestamp_ms =
                     static_cast<std::uint64_t>(packet_header->ts.tv_sec) * 1000U +
                     static_cast<std::uint64_t>(packet_header->ts.tv_usec) / 1000U;
+                if (!belongs_to_wow) continue;
                 const auto chunks = tracker.push(segment, timestamp_ms);
                 for (const auto& chunk : chunks) {
                     ++emitted_stream_chunks;
