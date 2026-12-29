@@ -96,3 +96,18 @@ A separate `TrinityCoreV2NonceSequence` now models the two independent 64-bit co
 - Counter overflow is rejected rather than wrapping and risking nonce reuse. State is intended to be owned by one connection and reset only for a new session.
 
 This helper is deliberately not connected to the live capture path. Its constants and behavior are documented from TrinityCore's public reference implementation, not asserted as Blizzard Retail 12.1.7.71586 protocol facts. See [WorldPacketCrypt.cpp](https://master.trinitycore.net/d8/d0e/worldpacketcrypt_8cpp_source), especially the IV constructor and directional receive/send functions.
+
+
+## Isolated TrinityCore V2 authenticated packet decryptor
+
+The AES-GCM primitive accepts authentication tags from 12 through 16 bytes. The 12-byte form is included because the current TrinityCore reference defines a 12-byte AES tag and carries it in the 12-byte packet-header tag field. A NIST AES-256-GCM known-answer test now exercises both the full 16-byte tag and its 12-byte truncated form.
+
+`TrinityCoreV2PacketDecryptor` combines the reference nonce sequence with AES-GCM authentication for an already assembled V2 frame:
+
+- Client-to-server uses the client receive counter and `0x544E4C43`.
+- Server-to-client uses the server send counter and `0x52565253`.
+- The frame's 12-byte tag is passed to GCM; no associated data is supplied, matching the reference API usage.
+- A direction's counter advances only after successful authentication. Malformed frames and failed authentication do not consume a counter.
+- The decrypted body remains opaque; opcode parsing, key derivation, and live capture integration are not implemented here.
+
+This is a self-contained TrinityCore-reference component only. It is not wired into the Retail capture pipeline and does not establish compatibility with Blizzard Retail 12.1.7.71586. The public reference source shows the IV construction, 12-byte tag type and counter advancement: [WorldPacketCrypt.cpp](https://main.trinitycore.net/d8/d0e/worldpacketcrypt_8cpp_source), [AES API](https://main.trinitycore.net/d5/da3/classtrinity_1_1crypto_1_1aes).
