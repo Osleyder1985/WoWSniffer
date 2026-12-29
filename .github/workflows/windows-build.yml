@@ -14,8 +14,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Configure
-        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON
+      - name: Download Npcap SDK
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "npcap-sdk-1.17.zip"
+          $sdkRoot = Join-Path $env:RUNNER_TEMP "npcap-sdk"
+          Invoke-WebRequest -Uri "https://npcap.com/dist/npcap-sdk-1.17.zip" -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $sdkRoot -Force
+          $candidate = Get-ChildItem -LiteralPath $sdkRoot -Directory -Recurse |
+            Where-Object { Test-Path (Join-Path $_.FullName "Include/pcap.h") } |
+            Select-Object -First 1
+          if ($null -eq $candidate) {
+            throw "Npcap SDK archive does not contain Include/pcap.h"
+          }
+          $sdk = $candidate.FullName
+          if (-not (Test-Path (Join-Path $sdk "Lib/x64/wpcap.lib"))) {
+            throw "Npcap SDK x64 wpcap.lib was not found"
+          }
+          "NPCAP_SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Configure with Npcap
+        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON -DWOWSNIFFER_WITH_NPCAP=ON "-DNPCAP_SDK=$env:NPCAP_SDK"
 
       - name: Build
         run: cmake --build build --config Release --parallel
@@ -26,6 +45,6 @@ jobs:
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
-          name: WoWSniffer-windows-x64
+          name: WoWSniffer-windows-x64-npcap
           path: build/Release/WoWSniffer.exe
           if-no-files-found: error
