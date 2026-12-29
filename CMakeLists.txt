@@ -17,6 +17,7 @@ add_executable(WoWSniffer
     src/aes256_gcm.cpp
     src/trinitycore_v2_nonce_sequence.cpp
     src/trinitycore_v2_packet_decryptor.cpp
+    src/trinitycore_v2_key_derivation.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -174,4 +175,16 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME trinitycore_v2_packet_decryptor_test
         COMMAND trinitycore_v2_packet_decryptor_test)
+
+    add_executable(trinitycore_v2_key_derivation_test
+        tests/trinitycore_v2_key_derivation_test.cpp
+        src/trinitycore_v2_key_derivation.cpp
+    )
+    target_compile_features(trinitycore_v2_key_derivation_test PRIVATE cxx_std_20)
+    target_include_directories(trinitycore_v2_key_derivation_test PRIVATE include)
+    if(WIN32)
+        target_link_libraries(trinitycore_v2_key_derivation_test PRIVATE bcrypt)
+    endif()
+    add_test(NAME trinitycore_v2_key_derivation_test
+        COMMAND trinitycore_v2_key_derivation_test)
 endif()
