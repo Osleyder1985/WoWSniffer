@@ -45,6 +45,82 @@ int list_capture_interfaces() {
     return 0;
 }
 
+int analyze_pcap_file(std::string_view input_path) {
+    const std::string file_name(input_path);
+    char error_buffer[PCAP_ERRBUF_SIZE]{};
+    pcap_t* handle = pcap_open_offline(file_name.c_str(), error_buffer);
+    if (handle == nullptr) {
+        std::cerr << "Cannot open PCAP file: " << error_buffer << '\\n';
+        return 1;
+    }
+
+    const int link_type = pcap_datalink(handle);
+    TcpConnectionTracker tracker;
+    RetailConnectionPrefaceTracker preface_tracker;
+    std::uint64_t captured_frames = 0;
+    std::uint64_t parsed_tcp_segments = 0;
+    std::uint64_t emitted_stream_chunks = 0;
+    std::uint64_t reconstructed_bytes = 0;
+    std::uint64_t post_preface_bytes = 0;
+    int result = 0;
+
+    while (true) {
+        pcap_pkthdr* packet_header = nullptr;
+        const u_char* packet_data = nullptr;
+        const int status = pcap_next_ex(handle, &packet_header, &packet_data);
+        if (status == -2)
+            break;
+        if (status == -1) {
+            std::cerr << "PCAP read failed: " << pcap_geterr(handle) << '\\n';
+            result = 1;
+            break;
+        }
+        if (status == 0)
+            continue;
+
+        ++captured_frames;
+        TcpSegment segment;
+        const auto frame = std::span<const std::uint8_t>(
+            reinterpret_cast<const std::uint8_t*>(packet_data),
+            static_cast<std::size_t>(packet_header->caplen));
+        if (!parse_tcp_segment(link_type, frame, segment))
+            continue;
+
+        ++parsed_tcp_segments;
+        const auto timestamp_ms =
+            static_cast<std::uint64_t>(packet_header->ts.tv_sec) * 1000U +
+            static_cast<std::uint64_t>(packet_header->ts.tv_usec) / 1000U;
+        const auto chunks = tracker.push(segment, timestamp_ms);
+        for (const auto& chunk : chunks) {
+            ++emitted_stream_chunks;
+            reconstructed_bytes += chunk.payload.size();
+            const auto protocol_chunk = preface_tracker.push(chunk);
+            if (protocol_chunk &&
+                protocol_chunk->status == RetailStreamStatus::preface_matched)
+                post_preface_bytes += protocol_chunk->payload.size();
+        }
+    }
+
+    pcap_close(handle);
+    const auto tracker_stats = tracker.stats();
+    const auto preface_stats = preface_tracker.stats();
+    std::cout << "PCAP analysis complete: " << file_name << "\\n"
+              << "Link type: " << link_type << '\\n'
+              << "Frames read: " << captured_frames << '\\n'
+              << "TCP segments parsed: " << parsed_tcp_segments << '\\n'
+              << "Tracked connections: " << tracker_stats.connections << '\\n'
+              << "Reassembled chunks: " << emitted_stream_chunks << '\\n'
+              << "Reassembled bytes: " << reconstructed_bytes << '\\n'
+              << "Retail V2 prefaces matched (directions): "
+              << preface_stats.matched_directions << '\\n'
+              << "Non-matching prefaces (directions): "
+              << preface_stats.rejected_directions << '\\n'
+              << "Streams with unknown initiator direction: "
+              << preface_stats.unknown_directions << '\\n'
+              << "Bytes after matched prefaces: " << post_preface_bytes << '\\n';
+    return result;
+}
+
 int capture_to_pcap(std::string_view interface_name,
                     std::string_view output_path,
                     std::string_view bpf_filter) {
