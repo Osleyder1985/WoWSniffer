@@ -12,6 +12,7 @@ add_executable(WoWSniffer
     src/tcp_connection_tracker.cpp
     src/wow_frame_assembler.cpp
     src/retail_connection_preface.cpp
+    src/retail_connection_preface_tracker.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -104,6 +105,16 @@ if(BUILD_TESTING)
     target_compile_features(retail_connection_preface_test PRIVATE cxx_std_20)
     target_include_directories(retail_connection_preface_test PRIVATE include)
     add_test(NAME retail_connection_preface_test COMMAND retail_connection_preface_test)
+
+    add_executable(retail_connection_preface_tracker_test
+        tests/retail_connection_preface_tracker_test.cpp
+        src/retail_connection_preface_tracker.cpp
+        src/retail_connection_preface.cpp
+    )
+    target_compile_features(retail_connection_preface_tracker_test PRIVATE cxx_std_20)
+    target_include_directories(retail_connection_preface_tracker_test PRIVATE include)
+    add_test(NAME retail_connection_preface_tracker_test
+        COMMAND retail_connection_preface_tracker_test)
 
     add_executable(wow_frame_assembler_test
         tests/wow_frame_assembler_test.cpp
