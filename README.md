@@ -23,7 +23,7 @@ The project builds a Windows x64 command-line executable. It includes an initial
 - IPv4/TCP segment parser for Ethernet (including VLAN), raw IPv4, and BSD loopback PCAP link types.
 - Bidirectional IPv4 TCP connection tracking integrated into the optional live Npcap capture loop, with idle expiry, RST/FIN cleanup, a 4096-flow default cap, and lifecycle counters.
 - Incremental bounded frame assembler with a pluggable build-specific header decoder; synthetic tests cover split and coalesced frames.
-- GitHub Actions runs CTest before publishing the default Windows executable.
+- GitHub Actions downloads the official Npcap SDK, compiles the Npcap-enabled Windows x64 executable, runs CTest, and publishes the resulting executable as `WoWSniffer-windows-x64-npcap`.
 
 ## Requirements
 
@@ -63,7 +63,7 @@ Capture to a PCAP file (replace the interface name with one shown above):
 .\\build-npcap\\Release\\WoWSniffer.exe --capture "\\Device\\NPF_{INTERFACE-GUID}" --output session.pcap --filter "tcp"
 ```
 
-Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you know the relevant ports or hosts. The backend opens interfaces in non-promiscuous mode by default. Capturing broad TCP traffic can still collect unrelated and sensitive data.
+Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you know the relevant ports or hosts. The backend opens interfaces in non-promiscuous mode by default. Capturing broad TCP traffic can still collect unrelated and sensitive data. The CI artifact is compiled against the Npcap SDK; the Npcap runtime/driver must still be installed on the machine where live capture is used.
 
 ## Next protocol stage
 
