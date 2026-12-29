@@ -4,9 +4,7 @@
 
 namespace wowsniffer {
 namespace {
-constexpr std::uint8_t tcp_fin = 0x01;
 constexpr std::uint8_t tcp_syn = 0x02;
-constexpr std::uint8_t tcp_rst = 0x04;
 } // namespace
 
 TcpConnectionTracker::TcpConnectionTracker(std::size_t max_pending_bytes_per_direction)
@@ -25,8 +23,6 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(const TcpSegment& seg
                                    : connection.second_to_first;
 
     const bool syn = (segment.flags & tcp_syn) != 0;
-    const bool fin = (segment.flags & tcp_fin) != 0;
-    const bool rst = (segment.flags & tcp_rst) != 0;
 
     // SYN consumes one sequence number. Do not reset an already established
     // direction on retransmitted SYN packets.
