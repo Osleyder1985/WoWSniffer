@@ -1,9 +1,13 @@
 #include "wowsniffer/capture.hpp"
+#include "wowsniffer/tcp_segment_parser.hpp"
+#include "wowsniffer/tcp_connection_tracker.hpp"
 
 #include <pcap.h>
 
 #include <csignal>
 #include <iostream>
+#include <span>
+#include <cstdint>
 #include <string>
 
 namespace {
@@ -86,12 +90,31 @@ int capture_to_pcap(std::string_view interface_name,
     stop_requested = 0;
     const auto previous_handler = std::signal(SIGINT, handle_interrupt);
     int result = 0;
+    std::uint64_t captured_frames = 0;
+    std::uint64_t parsed_tcp_segments = 0;
+    std::uint64_t emitted_stream_chunks = 0;
+    std::uint64_t reconstructed_bytes = 0;
+    TcpConnectionTracker tracker;
     while (!stop_requested) {
         pcap_pkthdr* packet_header = nullptr;
         const u_char* packet_data = nullptr;
         const int status = pcap_next_ex(handle, &packet_header, &packet_data);
         if (status == 1) {
             pcap_dump(reinterpret_cast<u_char*>(dumper), packet_header, packet_data);
+            ++captured_frames;
+
+            TcpSegment segment;
+            const auto frame = std::span<const std::uint8_t>(
+                reinterpret_cast<const std::uint8_t*>(packet_data),
+                static_cast<std::size_t>(packet_header->caplen));
+            if (parse_tcp_segment(link_type, frame, segment)) {
+                ++parsed_tcp_segments;
+                const auto chunks = tracker.push(segment);
+                for (const auto& chunk : chunks) {
+                    ++emitted_stream_chunks;
+                    reconstructed_bytes += chunk.payload.size();
+                }
+            }
         } else if (status == 0) {
             continue; // Read timeout; check the stop flag again.
         } else if (status == -1) {
