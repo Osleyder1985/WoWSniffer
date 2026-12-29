@@ -126,3 +126,14 @@ Only the first 32 digest bytes become the AES-256 key. The helper uses Windows C
 **Important capture limitation:** the normal TrinityCore authentication path derives and stores a 40-byte session key using account authentication material. That secret is not recoverable from the two visible challenges alone. The continued-session path retrieves the existing session key from server-side storage. Consequently, a passive sniffer cannot derive this packet key from a normal PCAP alone; the helper requires the session key supplied through an authorized source. See [WorldSocket.cpp](https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Server/WorldSocket.cpp) for the session-key and packet-key flow.
 
 This is a TrinityCore-reference implementation, not evidence that Blizzard Retail 12.1.7.71586 uses the same seed, authentication exchange, or derivation.
+
+
+## Encryption handshake state tracking
+
+`TrinityCoreV2AuthState` models the reference transition without parsing packets itself:
+
+`awaiting_authentication → awaiting_encryption_ack → encrypted`
+
+A key becoming available advances the first transition; the caller advances to encrypted only after it has independently recognized the encryption-ack packet. Invalid/repeated transitions are rejected, and a failed state cannot be reactivated without an explicit reset.
+
+The reference `WorldSocket::HandleEnterEncryptedModeAck` initializes its packet cryptography only after receiving the ACK. The tracker intentionally does not guess the ACK's location or opcode in a capture, and it is not connected to the Retail capture path. See [WorldSocket.cpp](https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Server/WorldSocket.cpp).
