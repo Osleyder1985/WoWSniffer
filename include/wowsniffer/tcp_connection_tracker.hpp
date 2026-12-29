@@ -22,18 +22,22 @@ struct ReassembledTcpData {
 struct TcpConnectionTrackerStats {
     std::size_t connections{};
     std::size_t directions_initialized{};
+    std::uint64_t expired_connections{};
+    std::uint64_t evicted_connections{};
+    std::uint64_t closed_connections{};
+    std::uint64_t reset_connections{};
 };
 
-// Tracks IPv4 TCP connections and maintains an independent byte stream for
-// each direction. Feed parsed segments in capture order. SYN establishes the
-// initial sequence; mid-stream captures start at the first observed payload.
 class TcpConnectionTracker {
 public:
-    explicit TcpConnectionTracker(std::size_t max_pending_bytes_per_direction =
-                                      1024U * 1024U);
+    explicit TcpConnectionTracker(std::size_t max_pending_bytes_per_direction = 1024U * 1024U,
+                                  std::size_t max_connections = 4096,
+                                  std::uint64_t idle_timeout_ms = 120000);
 
-    // Returns zero or one newly contiguous payload chunks for this segment.
-    std::vector<ReassembledTcpData> push(const TcpSegment& segment);
+    // timestamp_ms must be a capture timestamp in milliseconds. A default of
+    // zero keeps deterministic unit-test callers source-compatible.
+    std::vector<ReassembledTcpData> push(const TcpSegment& segment,
+                                         std::uint64_t timestamp_ms = 0);
     TcpConnectionTrackerStats stats() const noexcept;
 
 private:
@@ -55,13 +59,25 @@ private:
     };
     struct Direction {
         std::optional<TcpStreamReassembler> stream;
+        std::optional<std::uint32_t> syn_sequence;
+        bool fin_seen{};
     };
     struct Connection {
         Direction first_to_second;
         Direction second_to_first;
+        std::uint64_t last_seen_ms{};
     };
 
+    void expire(std::uint64_t timestamp_ms);
+    void evict_oldest();
+
     std::size_t max_pending_bytes_;
+    std::size_t max_connections_;
+    std::uint64_t idle_timeout_ms_;
+    std::uint64_t expired_connections_{};
+    std::uint64_t evicted_connections_{};
+    std::uint64_t closed_connections_{};
+    std::uint64_t reset_connections_{};
     std::map<FlowKey, Connection> connections_;
 };
 
