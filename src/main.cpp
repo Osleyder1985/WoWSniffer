@@ -17,6 +17,7 @@ void print_help(std::string_view executable) {
         << "  " << executable << " --version\n"
 #ifdef WOWSNIFFER_WITH_NPCAP
         << "  " << executable << " --list-interfaces\n"
+        << "  " << executable << " --analyze-pcap <file.pcap>\n"
         << "  " << executable << " --capture <interface> --output <file.pcap> [--filter <BPF>]\n"
 #else
         << "\nNpcap capture is not enabled in this build. Configure with -DWOWSNIFFER_WITH_NPCAP=ON.\n"
@@ -46,11 +47,24 @@ int main(int argc, char** argv) {
         if (profile != nullptr) {
             std::cout << "Supported client: Retail " << profile->version
                       << " (build " << profile->build << ")\n";
+#ifdef WOWSNIFFER_WITH_NPCAP
+        std::cout << "Npcap backend: enabled (live capture and offline PCAP analysis)\n";
+#else
+        std::cout << "Npcap backend: disabled\n";
+#endif
         }
         return 0;
     }
 
 #ifdef WOWSNIFFER_WITH_NPCAP
+    if (std::string_view(argv[1]) == "--analyze-pcap") {
+        if (argc != 3) {
+            std::cerr << "Usage: " << argv[0] << " --analyze-pcap <file.pcap>\n";
+            return 2;
+        }
+        return wowsniffer::analyze_pcap_file(argv[2]);
+    }
+
     if (std::string_view(argv[1]) == "--list-interfaces") {
         return wowsniffer::list_capture_interfaces();
     }
@@ -74,7 +88,8 @@ int main(int argc, char** argv) {
     }
 #else
     if (std::string_view(argv[1]) == "--list-interfaces" ||
-        std::string_view(argv[1]) == "--capture") {
+        std::string_view(argv[1]) == "--capture" ||
+        std::string_view(argv[1]) == "--analyze-pcap") {
         return capture_unavailable();
     }
 #endif
