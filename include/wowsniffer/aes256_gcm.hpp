@@ -25,7 +25,7 @@ public:
                         std::span<const std::uint8_t> ciphertext,
                         const Tag& tag,
                         std::span<const std::uint8_t> associated_data,
-                        std::vector<std::uint8_t>& plaintext) noexcept;
+                        std::vector<std::uint8_t>& plaintext);
 };
 
 } // namespace wowsniffer
