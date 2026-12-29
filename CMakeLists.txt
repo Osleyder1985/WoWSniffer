@@ -18,6 +18,7 @@ add_executable(WoWSniffer
     src/trinitycore_v2_nonce_sequence.cpp
     src/trinitycore_v2_packet_decryptor.cpp
     src/trinitycore_v2_key_derivation.cpp
+    src/trinitycore_v2_auth_state.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -187,4 +188,13 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME trinitycore_v2_key_derivation_test
         COMMAND trinitycore_v2_key_derivation_test)
+
+    add_executable(trinitycore_v2_auth_state_test
+        tests/trinitycore_v2_auth_state_test.cpp
+        src/trinitycore_v2_auth_state.cpp
+    )
+    target_compile_features(trinitycore_v2_auth_state_test PRIVATE cxx_std_20)
+    target_include_directories(trinitycore_v2_auth_state_test PRIVATE include)
+    add_test(NAME trinitycore_v2_auth_state_test
+        COMMAND trinitycore_v2_auth_state_test)
 endif()
