@@ -56,6 +56,8 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(
     const bool syn = (segment.flags & tcp_syn) != 0;
     const bool ack = (segment.flags & tcp_ack) != 0;
     auto it = connections_.find(key);
+    if ((segment.flags & tcp_rst) != 0 && it == connections_.end())
+        return {};
 
     // A new client SYN with a different initial sequence marks reuse of the
     // same four-tuple, not a retransmission of the old SYN.
