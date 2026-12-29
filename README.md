@@ -16,7 +16,9 @@ The project builds a Windows x64 command-line executable. It includes an initial
 - Initial PKT 3.1 header and record serialization with a synthetic regression test.
 - Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
 - Initial unit-tested TCP byte-stream reassembler for a single direction of a connection.
-- IPv4/TCP segment parser for Ethernet (including VLAN), raw IPv4, and BSD loopback PCAP link types.\n- Bidirectional IPv4 TCP connection tracking integrated into the optional live Npcap capture loop; capture summary reports parsed segments, tracked connections, and reconstructed byte counts.
+- IPv4/TCP segment parser for Ethernet (including VLAN), raw IPv4, and BSD loopback PCAP link types.
+- Bidirectional IPv4 TCP connection tracking integrated into the optional live Npcap capture loop; capture summary reports parsed segments, tracked connections, and reconstructed byte counts.
+- Incremental bounded frame assembler with a pluggable build-specific header decoder; synthetic tests cover split and coalesced frames.
 - GitHub Actions runs CTest before publishing the default Windows executable.
 
 ## Requirements
