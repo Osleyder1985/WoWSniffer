@@ -1,19 +1,21 @@
 # WoWSniffer
 
-A Windows-focused, passive World of Warcraft network capture and packet-file toolkit.
+A Windows-focused, passive World of Warcraft Retail network capture and packet-file toolkit.
 
-> **Scope:** capture only traffic from systems and networks you own or are authorized to analyze. This project does not implement credential theft, traffic injection, anti-cheat bypasses, or exploitation.
+> **Supported client:** World of Warcraft Retail **12.1.7.71586** (build 71586) only. Other client builds are intentionally unsupported.
+>
+> **Authorization:** capture only traffic from systems and networks you own or are authorized to analyze. This project does not implement credential theft, traffic injection, anti-cheat bypasses, or exploitation.
 
 ## Project status
 
 The project builds a Windows x64 command-line executable. It includes an initial PKT 3.1 record writer and an optional Npcap backend that lists capture interfaces, saves raw frames to PCAP, and feeds live IPv4/TCP frames through the parser and bidirectional connection tracker.
 
-**Not implemented yet:** build-specific WoW header decryption/framing, opcode extraction from live Retail traffic, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
+**Not implemented yet:** Retail 12.1.7.71586-specific header decryption/framing, opcode extraction from live traffic, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
 
 ## Implemented
 
-- Build-profile metadata for Retail 12.0.5.67823 and 12.1.7.71586, with tests confirming the corresponding WowPacketParser opcode-dictionary baselines (66741 and 71138). This is version selection metadata, not yet a live Retail decoder. See [Retail 12.1.7.71586 research](docs/retail-12.1.7.71586.md). See also [world-socket protocol research](docs/retail-world-socket-protocol-research.md) for the connection preface, encrypted header, per-connection state, compression, and why WPP input parsing is not live capture decoding.
-
+- A single supported-client profile: Retail 12.1.7.71586 (build 71586), mapped to WowPacketParser opcode-dictionary baseline 71138. This is version-selection metadata, not yet a live Retail decoder. See [Retail 12.1.7.71586 research](docs/retail-12.1.7.71586.md).
+- Research notes on the reference world-socket connection preface, encrypted header, per-connection state, compression, and why WPP input parsing is not live capture decoding: [world-socket protocol research](docs/retail-world-socket-protocol-research.md).
 - C++20 project and Windows x64 CI build.
 - Initial PKT 3.1 header and record serialization with a synthetic regression test.
 - Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
@@ -42,7 +44,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## Build with Npcap
 
-Install the Npcap runtime and SDK. Set `NPCAP_SDK` to the SDK directory containing `Include` and `Lib\x64`, then:
+Install the Npcap runtime and SDK. Set `NPCAP_SDK` to the SDK directory containing `Include` and `Lib\\x64`, then:
 
 ```powershell
 cmake -S . -B build-npcap -A x64 -DBUILD_TESTING=ON -DWOWSNIFFER_WITH_NPCAP=ON
@@ -52,20 +54,20 @@ cmake --build build-npcap --config Release --parallel
 List interfaces:
 
 ```powershell
-.\build-npcap\Release\WoWSniffer.exe --list-interfaces
+.\\build-npcap\\Release\\WoWSniffer.exe --list-interfaces
 ```
 
 Capture to a PCAP file (replace the interface name with one shown above):
 
 ```powershell
-.\build-npcap\Release\WoWSniffer.exe --capture "\Device\NPF_{INTERFACE-GUID}" --output session.pcap --filter "tcp"
+.\\build-npcap\\Release\\WoWSniffer.exe --capture "\\Device\\NPF_{INTERFACE-GUID}" --output session.pcap --filter "tcp"
 ```
 
 Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you know the relevant ports or hosts. The backend opens interfaces in non-promiscuous mode by default. Capturing broad TCP traffic can still collect unrelated and sensitive data.
 
 ## Next protocol stage
 
-The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. Reassembled bytes are currently counted, not yet passed through a build-specific WoW header/crypto profile or written to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
+The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. Reassembled bytes are currently counted, not yet passed through the Retail 12.1.7.71586 header/crypto profile or written to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
 
 ## Privacy
 
