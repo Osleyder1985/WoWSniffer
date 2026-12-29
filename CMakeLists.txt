@@ -53,6 +53,7 @@ if(WOWSNIFFER_WITH_NPCAP)
         "${NPCAP_PACKET_LIBRARY}"
         ws2_32
         iphlpapi
+        version
     )
 endif()
 
