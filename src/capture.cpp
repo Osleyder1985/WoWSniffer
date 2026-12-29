@@ -5,6 +5,7 @@
 
 #include <pcap.h>
 
+#include <atomic>
 #include <csignal>
 #include <iostream>
 #include <span>
@@ -20,6 +21,21 @@ void handle_interrupt(int) {
 } // namespace
 
 namespace wowsniffer {
+
+std::vector<std::pair<std::string, std::string>> capture_interfaces() {
+    std::vector<std::pair<std::string, std::string>> result;
+    char error_buffer[PCAP_ERRBUF_SIZE]{};
+    pcap_if_t* devices = nullptr;
+    if (pcap_findalldevs(&devices, error_buffer) == -1)
+        return result;
+    for (auto* device = devices; device != nullptr; device = device->next) {
+        result.emplace_back(device->name,
+            device->description != nullptr ? device->description : "");
+    }
+    if (devices != nullptr)
+        pcap_freealldevs(devices);
+    return result;
+}
 
 int list_capture_interfaces() {
     char error_buffer[PCAP_ERRBUF_SIZE]{};
@@ -123,7 +139,8 @@ int analyze_pcap_file(std::string_view input_path) {
 
 int capture_to_pcap(std::string_view interface_name,
                     std::string_view output_path,
-                    std::string_view bpf_filter) {
+                    std::string_view bpf_filter,
+                    const std::atomic_bool* external_stop) {
     const std::string device_name(interface_name);
     const std::string file_name(output_path);
     const std::string filter_text(bpf_filter);
@@ -174,7 +191,7 @@ int capture_to_pcap(std::string_view interface_name,
     std::uint64_t post_preface_bytes = 0;
     TcpConnectionTracker tracker;
     RetailConnectionPrefaceTracker preface_tracker;
-    while (!stop_requested) {
+    while (!stop_requested && (external_stop == nullptr || !external_stop->load())) {
         pcap_pkthdr* packet_header = nullptr;
         const u_char* packet_data = nullptr;
         const int status = pcap_next_ex(handle, &packet_header, &packet_data);
