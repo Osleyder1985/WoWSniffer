@@ -16,6 +16,7 @@ The project builds a Windows x64 command-line executable. It includes an initial
 - Initial PKT 3.1 header and record serialization with a synthetic regression test.
 - Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
 - Initial unit-tested TCP byte-stream reassembler for a single direction of a connection.
+- IPv4/TCP segment parser for Ethernet (including VLAN), raw IPv4, and BSD loopback PCAP link types.
 - GitHub Actions runs CTest before publishing the default Windows executable.
 
 ## Requirements
@@ -60,7 +61,7 @@ Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you k
 
 ## Next protocol stage
 
-The capture backend deliberately writes PCAP, not PKT. The current reassembler handles out-of-order bytes, duplicate/retransmitted data, overlaps, 32-bit sequence wraparound, and a bounded pending buffer for one direction of one connection. It does not yet parse frames, track connection tuples or lifecycle, report/resolve permanent gaps, or handle IPv6. See [TCP reassembly design](docs/tcp-reassembly.md). WoW framing/opcodes and PKT conversion remain later stages.
+The capture backend deliberately writes PCAP, not PKT. The current reassembler handles out-of-order bytes, duplicate/retransmitted data, overlaps, 32-bit sequence wraparound, and a bounded pending buffer for one direction of one connection. It does not yet parse frames, track connection tuples or lifecycle, report/resolve permanent gaps, or handle IPv6. See [TCP reassembly design](docs/tcp-reassembly.md) and [TCP packet parser](docs/tcp-packet-parser.md). WoW framing/opcodes and PKT conversion remain later stages.
 
 ## Privacy
 
