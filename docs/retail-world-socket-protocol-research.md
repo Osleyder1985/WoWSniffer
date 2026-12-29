@@ -77,3 +77,10 @@ The public TrinityCore `WorldPacketCrypt` implementation provides more detail ab
 These details are useful for designing an isolated, testable crypto interface, but they are **not a validated Retail 12.1.7.71586 specification**. The reference server already possesses the authenticated session key as part of its own login state. A passive capture does not automatically provide that key, and WoWSniffer must not pretend it can derive it from the visible challenges alone. Any future implementation must be validated against build-matched authorized test traffic and known test vectors, keep independent state per direction and connection, and never write session secrets to logs or repository files.
 
 The reference class and its implementation are GPL-licensed. This repository records the observable interface and behavior as research notes; it does not copy TrinityCore cryptographic source. See [WorldPacketCrypt.h](https://master.trinitycore.net/d5/ddc/worldpacketcrypt_8h_source), [WorldPacketCrypt.cpp](https://main.trinitycore.net/d8/d0e/worldpacketcrypt_8cpp_source), and [WorldSocket.cpp](https://main.trinitycore.net/d1/dd6/worldsocket_8cpp_source).
+
+
+## Isolated AES-256-GCM primitive
+
+WoWSniffer now contains an isolated authenticated-decryption primitive backed by Windows CNG (BCrypt). It accepts an explicit 32-byte key, 12-byte nonce, ciphertext, 16-byte authentication tag, and optional associated data. A known-answer test uses the published all-zero AES-256-GCM vector and also verifies that a modified tag is rejected.
+
+This is deliberately a cryptographic building block, not a TrinityCore/Blizzard session decoder. It does not derive keys from login traffic, construct the protocol nonce from packet counters, decide what bytes are authenticated, or alter the live capture pipeline. The exact protocol use of AES-GCM, nonce construction, tag placement, and key derivation still requires validation against authoritative, build-matched evidence before integration. On non-Windows platforms this backend reports unsupported rather than silently substituting another implementation.
