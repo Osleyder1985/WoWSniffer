@@ -25,6 +25,15 @@ int main() {
         return 1;
     }
 
+    const std::array<std::uint8_t, 12> truncated_tag{
+        0xD0,0xD1,0xC8,0xA7,0x99,0x99,0x6B,0xF0,
+        0x26,0x5B,0x98,0xB5};
+    if (!Aes256Gcm::decrypt(key, nonce, ciphertext, truncated_tag, {}, plaintext) ||
+        plaintext != std::vector<std::uint8_t>(expected.begin(), expected.end())) {
+        std::cerr << "AES-256-GCM 96-bit tag known-answer vector failed\\n";
+        return 1;
+    }
+
     auto bad_tag = tag;
     bad_tag[0] ^= 1U;
     if (Aes256Gcm::decrypt(key, nonce, ciphertext, bad_tag, {}, plaintext) ||
