@@ -11,6 +11,15 @@
 #include <span>
 #include <cstdint>
 #include <string>
+#include <optional>
+#include <algorithm>
+#ifdef _WIN32
+#include <windows.h>
+#include <tlhelp32.h>
+#include <iphlpapi.h>
+#include <ws2tcpip.h>
+#include <cwctype>
+#endif
 
 namespace {
 volatile std::sig_atomic_t stop_requested = 0;
@@ -21,6 +30,89 @@ void handle_interrupt(int) {
 } // namespace
 
 namespace wowsniffer {
+
+#ifdef _WIN32
+namespace {
+std::optional<DWORD> find_retail_pid() {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return std::nullopt;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    std::optional<DWORD> found;
+    if (Process32FirstW(snapshot, &entry)) {
+        do {
+            if (_wcsicmp(entry.szExeFile, L"Wow.exe") != 0) continue;
+            HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
+            if (!process) continue;
+            std::vector<wchar_t> path(32768);
+            DWORD length = static_cast<DWORD>(path.size());
+            const BOOL ok = QueryFullProcessImageNameW(process, 0, path.data(), &length);
+            CloseHandle(process);
+            if (!ok) continue;
+            std::wstring full(path.data(), length);
+            std::transform(full.begin(), full.end(), full.begin(),
+                [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+            if (full.find(L"\\_retail_\\wow.exe") != std::wstring::npos) {
+                found = entry.th32ProcessID;
+                break;
+            }
+        } while (Process32NextW(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+    return found;
+}
+std::string ipv4_string(DWORD address) {
+    IN_ADDR value{};
+    value.S_un.S_addr = address;
+    char text[INET_ADDRSTRLEN]{};
+    return InetNtopA(AF_INET, &value, text, sizeof(text)) ? text : "";
+}
+}
+#endif
+
+std::optional<DetectedWowConnection> detect_wow_retail_connection() {
+#ifdef _WIN32
+    const auto pid = find_retail_pid();
+    if (!pid) return std::nullopt;
+    ULONG bytes = 0;
+    DWORD status = GetExtendedTcpTable(nullptr, &bytes, FALSE, AF_INET,
+                                       TCP_TABLE_OWNER_PID_ALL, 0);
+    if (status != ERROR_INSUFFICIENT_BUFFER || bytes == 0) return std::nullopt;
+    std::vector<std::uint8_t> storage(bytes);
+    auto* table = reinterpret_cast<PMIB_TCPTABLE_OWNER_PID>(storage.data());
+    status = GetExtendedTcpTable(table, &bytes, FALSE, AF_INET,
+                                 TCP_TABLE_OWNER_PID_ALL, 0);
+    if (status != NO_ERROR) return std::nullopt;
+    char error[PCAP_ERRBUF_SIZE]{};
+    pcap_if_t* devices = nullptr;
+    if (pcap_findalldevs(&devices, error) == -1) return std::nullopt;
+    std::optional<DetectedWowConnection> result;
+    for (DWORD i = 0; i < table->dwNumEntries && !result; ++i) {
+        const auto& row = table->table[i];
+        if (row.dwOwningPid != *pid || row.dwState != MIB_TCP_STATE_ESTAB) continue;
+        const auto local = ipv4_string(row.dwLocalAddr);
+        const auto remote = ipv4_string(row.dwRemoteAddr);
+        if (local.empty() || remote.empty()) continue;
+        for (auto* dev = devices; dev && !result; dev = dev->next) {
+            for (auto* addr = dev->addresses; addr; addr = addr->next) {
+                if (!addr->addr || addr->addr->sa_family != AF_INET) continue;
+                const auto* v4 = reinterpret_cast<const sockaddr_in*>(addr->addr);
+                if (ipv4_string(v4->sin_addr.s_addr) == local) {
+                    result = DetectedWowConnection{*pid, dev->name ? dev->name : "",
+                        dev->description ? dev->description : "", local, remote};
+                    break;
+                }
+            }
+        }
+    }
+    if (devices) pcap_freealldevs(devices);
+    return result;
+#else
+    return std::nullopt;
+#endif
+}
+
+
 
 std::vector<std::pair<std::string, std::string>> capture_interfaces() {
     std::vector<std::pair<std::string, std::string>> result;
