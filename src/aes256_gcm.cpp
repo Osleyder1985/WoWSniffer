@@ -21,7 +21,8 @@ bool Aes256Gcm::decrypt(const Key& key, const Nonce& nonce,
                         std::vector<std::uint8_t>& plaintext) {
     plaintext.clear();
 #ifdef _WIN32
-    if (tag.size() < min_tag_size || tag.size() > tag_size ||\n        ciphertext.size() > std::numeric_limits<ULONG>::max() ||
+    if (tag.size() < min_tag_size || tag.size() > tag_size ||
+        ciphertext.size() > std::numeric_limits<ULONG>::max() ||
         associated_data.size() > std::numeric_limits<ULONG>::max())
         return false;
 
