@@ -2,6 +2,10 @@
 
 Research date: 2026-12-29
 
+## Product scope
+
+WoWSniffer targets **World of Warcraft Retail 12.1.7.71586 (build 71586) only**. Older Retail builds, Classic clients, and future builds are outside the supported scope. The application must reject an unrecognized build rather than silently selecting a nearby protocol profile.
+
 ## Confirmed build support in TrinityCore/WowPacketParser
 
 The current TrinityCore server repository identifies its master branch as build **12.1.7.71586**. WowPacketParser added this exact build in commit `0061950` on 2026-12-18, titled "Add build 12.1.7.71586".
@@ -39,12 +43,13 @@ These are opcode identifiers in WPP's dictionary. They do not specify the wire-h
 
 ## What is and is not implemented in WoWSniffer
 
-This repository now has a small build-profile registry that records:
+The repository contains one client profile:
 
-- build 67823 -> version 12.0.5 -> WPP opcode baseline 66741;
 - build 71586 -> version 12.1.7 -> WPP opcode baseline 71138.
 
-This registry is metadata and a tested version-selection foundation. It is **not** a live Retail protocol decoder.
+The build-selection test also verifies that build 67823 and unknown build numbers are rejected. This is an intentional single-version product decision, not an accidental omission.
+
+The profile is metadata and a tested version-selection foundation. It is **not** a live Retail protocol decoder.
 
 Still required before claiming full 12.1.7.71586 sniffing support:
 
