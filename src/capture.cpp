@@ -13,6 +13,7 @@
 #include <string>
 #include <optional>
 #include <algorithm>
+#include <chrono>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <windows.h>
@@ -51,14 +52,14 @@ bool is_supported_file_version(const std::wstring& path) {
     const auto count = translation_size / sizeof(Translation);
     for (UINT i = 0; i < count; ++i) {
         wchar_t key[96]{};
-        swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\FileVersion",
-                   translations[i].language, translations[i].code_page);
+        std::swprintf(key, sizeof(key) / sizeof(key[0]), L"\\StringFileInfo\\%04x%04x\\FileVersion",
+                      translations[i].language, translations[i].code_page);
         wchar_t* value = nullptr;
         UINT value_length = 0;
         if (!VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&value), &value_length) ||
             value == nullptr || value_length == 0) {
-            swprintf_s(key, L"\\StringFileInfo\\%04x%04x\\ProductVersion",
-                       translations[i].language, translations[i].code_page);
+            std::swprintf(key, sizeof(key) / sizeof(key[0]), L"\\StringFileInfo\\%04x%04x\\ProductVersion",
+                          translations[i].language, translations[i].code_page);
             if (!VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&value), &value_length) ||
                 value == nullptr || value_length == 0) continue;
         }
@@ -155,49 +156,6 @@ std::vector<DetectedWowConnection> detect_wow_retail_connections(unsigned long p
     return result;
 }
 #endif
-
-std::optional<DetectedWowConnection> detect_wow_retail_connection() {
-#ifdef _WIN32
-    const auto pid = find_retail_pid();
-    if (!pid) return std::nullopt;
-    ULONG bytes = 0;
-    DWORD status = GetExtendedTcpTable(nullptr, &bytes, FALSE, AF_INET,
-                                       TCP_TABLE_OWNER_PID_ALL, 0);
-    if (status != ERROR_INSUFFICIENT_BUFFER || bytes == 0) return std::nullopt;
-    std::vector<std::uint8_t> storage(bytes);
-    auto* table = reinterpret_cast<PMIB_TCPTABLE_OWNER_PID>(storage.data());
-    status = GetExtendedTcpTable(table, &bytes, FALSE, AF_INET,
-                                 TCP_TABLE_OWNER_PID_ALL, 0);
-    if (status != NO_ERROR) return std::nullopt;
-    char error[PCAP_ERRBUF_SIZE]{};
-    pcap_if_t* devices = nullptr;
-    if (pcap_findalldevs(&devices, error) == -1) return std::nullopt;
-    std::optional<DetectedWowConnection> result;
-    for (DWORD i = 0; i < table->dwNumEntries && !result; ++i) {
-        const auto& row = table->table[i];
-        if (row.dwOwningPid != *pid || row.dwState != MIB_TCP_STATE_ESTAB) continue;
-        const auto local = ipv4_string(row.dwLocalAddr);
-        const auto remote = ipv4_string(row.dwRemoteAddr);
-        if (local.empty() || remote.empty()) continue;
-        for (auto* dev = devices; dev && !result; dev = dev->next) {
-            for (auto* addr = dev->addresses; addr; addr = addr->next) {
-                if (!addr->addr || addr->addr->sa_family != AF_INET) continue;
-                const auto* v4 = reinterpret_cast<const sockaddr_in*>(addr->addr);
-                if (ipv4_string(v4->sin_addr.s_addr) == local) {
-                    result = DetectedWowConnection{*pid, dev->name ? dev->name : "",
-                        dev->description ? dev->description : "", local, remote};
-                    break;
-                }
-            }
-        }
-    }
-    if (devices) pcap_freealldevs(devices);
-    return result;
-#else
-    return std::nullopt;
-#endif
-}
-
 
 
 std::vector<std::pair<std::string, std::string>> capture_interfaces() {
