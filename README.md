@@ -8,7 +8,7 @@ A Windows-focused, passive World of Warcraft network capture and packet-file too
 
 The project builds a Windows x64 command-line executable. It includes an initial PKT 3.1 record writer and an optional Npcap backend that lists capture interfaces, saves raw frames to PCAP, and feeds live IPv4/TCP frames through the parser and bidirectional connection tracker.
 
-**Not implemented yet:** packet/frame parsing, connection tracking, WoW session framing/opcode extraction, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
+**Not implemented yet:** build-specific WoW header decryption/framing, opcode extraction from live Retail traffic, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
 
 ## Implemented
 
@@ -61,7 +61,7 @@ Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you k
 
 ## Next protocol stage
 
-The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. Reassembled bytes are currently counted, not yet decoded or written to PKT. IPv6, IP fragment reassembly, TCP connection expiry/lifecycle cleanup, permanent-gap reporting, WoW session framing/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
+The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. Reassembled bytes are currently counted, not yet passed through a build-specific WoW header/crypto profile or written to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, TCP connection expiry/lifecycle cleanup, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
 
 ## Privacy
 
