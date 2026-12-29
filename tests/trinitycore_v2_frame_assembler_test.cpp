@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <iostream>
+#include <initializer_list>
 #include <stdexcept>
 #include <vector>
 
