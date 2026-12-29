@@ -21,7 +21,8 @@ std::optional<RetailStreamChunk> RetailConnectionPrefaceTracker::push(
 
     const Endpoint source{chunk.source_ipv4, chunk.source_port};
     const Endpoint destination{chunk.destination_ipv4, chunk.destination_port};
-    const FlowKey key{source < destination ? source : destination,
+    const FlowKey key{chunk.connection_id,
+                      source < destination ? source : destination,
                       source < destination ? destination : source};
 
     auto it = sessions_.find(key);
