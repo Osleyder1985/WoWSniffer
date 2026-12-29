@@ -57,6 +57,12 @@ List interfaces:
 .\\build-npcap\\Release\\WoWSniffer.exe --list-interfaces
 ```
 
+Analyze an existing PCAP file (this reports TCP reassembly and V2 preface diagnostics; it does not decrypt or export PKT):
+
+```powershell
+.\\build-npcap\\Release\\WoWSniffer.exe --analyze-pcap session.pcap
+```
+
 Capture to a PCAP file (replace the interface name with one shown above):
 
 ```powershell
@@ -67,7 +73,7 @@ Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you k
 
 ## Next protocol stage
 
-The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. The reusable protocol layer now tracks the V2 preface independently per flow and direction, but the live capture loop does not yet forward those post-preface bytes into a build-specific header/crypto decoder or write them to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
+The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. The same TCP reassembly and V2 preface diagnostics are available for offline PCAP analysis through `--analyze-pcap`. Post-preface bytes are counted but are not yet passed into a build-specific header/crypto decoder or written to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
 
 ## Privacy
 
