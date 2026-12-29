@@ -1,3 +1,5 @@
+#include "wowsniffer/client_build.hpp"
+
 #include <iostream>
 #include <string_view>
 
@@ -9,6 +11,7 @@ namespace {
 void print_help(std::string_view executable) {
     std::cout
         << "WoWSniffer 0.2.0 (development)\n"
+        << "Supported client: World of Warcraft Retail 12.1.7.71586 (build 71586)\n"
         << "Usage:\n"
         << "  " << executable << " --help\n"
         << "  " << executable << " --version\n"
@@ -38,7 +41,12 @@ int main(int argc, char** argv) {
     }
 
     if (std::string_view(argv[1]) == "--version") {
+        const auto* profile = wowsniffer::find_client_build_profile(71586U);
         std::cout << "WoWSniffer 0.2.0\n";
+        if (profile != nullptr) {
+            std::cout << "Supported client: Retail " << profile->version
+                      << " (build " << profile->build << ")\n";
+        }
         return 0;
     }
 
