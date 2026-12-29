@@ -6,35 +6,27 @@ A Windows-focused, passive World of Warcraft network capture and packet-file too
 
 ## Project status
 
-The project currently builds a Windows x64 command-line executable and includes an initial PKT 3.1 writer with a synthetic regression test.
+The project builds a Windows x64 command-line executable. It includes an initial PKT 3.1 record writer and an optional Npcap backend that lists capture interfaces and saves raw captured frames to standard PCAP files.
 
-**Not implemented yet:** Npcap capture, TCP stream reassembly, WoW session framing/opcode extraction, and end-to-end validation of generated files with WowPacketParser. The PKT writer is an initial implementation; compatibility is not yet claimed.
+**Not implemented yet:** TCP stream reassembly, WoW session framing/opcode extraction, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
 
 ## Implemented
 
 - C++20 project and Windows x64 CI build.
-- PKT 3.1 header and record serialization.
-- Synthetic test for serialized header and record layout.
-- GitHub Actions runs CTest before publishing the executable artifact.
-
-## Planned capabilities
-
-- Identify candidate WoW client/server connections.
-- Capture packets passively through Npcap.
-- Reassemble TCP streams in sequence order.
-- Decode transport/session framing for the selected WoW build.
-- Write validated .pkt files and test them with WowPacketParser.
-- Add regression fixtures that contain no private session data.
+- Initial PKT 3.1 header and record serialization with a synthetic regression test.
+- Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
+- GitHub Actions runs CTest before publishing the default Windows executable.
 
 ## Requirements
 
 - Windows 10/11 x64
 - Visual Studio 2022 with C++ workload
 - CMake 3.24+
+- Npcap runtime and Npcap SDK for live capture
 
-Npcap SDK will be required when the capture backend is implemented.
+## Build without Npcap
 
-## Build
+This produces the base executable and PKT writer test:
 
 ```powershell
 cmake -S . -B build -A x64 -DBUILD_TESTING=ON
@@ -42,18 +34,32 @@ cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-The Windows GitHub Actions workflow publishes the executable as the WoWSniffer-windows-x64 artifact after the build and tests pass.
+## Build with Npcap
 
-## Repository layout
+Install the Npcap runtime and SDK. Set `NPCAP_SDK` to the SDK directory containing `Include` and `Lib\x64`, then:
 
-```text
-WoWSniffer/
-├── .github/workflows/
-├── docs/
-├── include/wowsniffer/
-├── src/
-└── tests/
+```powershell
+cmake -S . -B build-npcap -A x64 -DBUILD_TESTING=ON -DWOWSNIFFER_WITH_NPCAP=ON
+cmake --build build-npcap --config Release --parallel
 ```
+
+List interfaces:
+
+```powershell
+.\build-npcap\Release\WoWSniffer.exe --list-interfaces
+```
+
+Capture to a PCAP file (replace the interface name with one shown above):
+
+```powershell
+.\build-npcap\Release\WoWSniffer.exe --capture "\Device\NPF_{INTERFACE-GUID}" --output session.pcap --filter "tcp"
+```
+
+Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you know the relevant ports or hosts. Capturing all TCP traffic can collect unrelated and sensitive data.
+
+## Next protocol stage
+
+The capture backend deliberately writes PCAP, not PKT. The next implementation stage is a tested TCP stream reassembler that handles sequence numbers, retransmissions, out-of-order segments, and multiple concurrent connections. Only after that should WoW framing/opcodes be decoded and emitted through the PKT writer.
 
 ## Privacy
 
