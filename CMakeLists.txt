@@ -13,6 +13,7 @@ add_executable(WoWSniffer
     src/wow_frame_assembler.cpp
     src/retail_connection_preface.cpp
     src/retail_connection_preface_tracker.cpp
+    src/trinitycore_v2_frame_assembler.cpp
 )
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
@@ -123,4 +124,13 @@ if(BUILD_TESTING)
     target_compile_features(wow_frame_assembler_test PRIVATE cxx_std_20)
     target_include_directories(wow_frame_assembler_test PRIVATE include)
     add_test(NAME wow_frame_assembler_test COMMAND wow_frame_assembler_test)
+
+    add_executable(trinitycore_v2_frame_assembler_test
+        tests/trinitycore_v2_frame_assembler_test.cpp
+        src/trinitycore_v2_frame_assembler.cpp
+    )
+    target_compile_features(trinitycore_v2_frame_assembler_test PRIVATE cxx_std_20)
+    target_include_directories(trinitycore_v2_frame_assembler_test PRIVATE include)
+    add_test(NAME trinitycore_v2_frame_assembler_test
+        COMMAND trinitycore_v2_frame_assembler_test)
 endif()
