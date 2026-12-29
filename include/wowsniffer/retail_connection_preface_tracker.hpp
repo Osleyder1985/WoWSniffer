@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <vector>
 
 namespace wowsniffer {
@@ -79,7 +80,7 @@ private:
     std::size_t max_connections_;
     std::uint64_t matched_directions_{};
     std::uint64_t rejected_directions_{};
-    std::uint64_t unknown_directions_{};
+    std::set<std::uint64_t> unknown_connection_ids_;
     std::map<FlowKey, Session> sessions_;
 };
 
