@@ -12,7 +12,7 @@ The project builds a Windows x64 command-line executable. It includes an initial
 
 ## Implemented
 
-- Build-profile metadata for Retail 12.0.5.67823 and 12.1.7.71586, with tests confirming the corresponding WowPacketParser opcode-dictionary baselines (66741 and 71138). This is version selection metadata, not yet a live Retail decoder. See [Retail 12.1.7.71586 research](docs/retail-12.1.7.71586.md).
+- Build-profile metadata for Retail 12.0.5.67823 and 12.1.7.71586, with tests confirming the corresponding WowPacketParser opcode-dictionary baselines (66741 and 71138). This is version selection metadata, not yet a live Retail decoder. See [Retail 12.1.7.71586 research](docs/retail-12.1.7.71586.md). See also [world-socket protocol research](docs/retail-world-socket-protocol-research.md) for the connection preface, encrypted header, per-connection state, compression, and why WPP input parsing is not live capture decoding.
 
 - C++20 project and Windows x64 CI build.
 - Initial PKT 3.1 header and record serialization with a synthetic regression test.
