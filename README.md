@@ -6,7 +6,7 @@ A Windows-focused, passive World of Warcraft network capture and packet-file too
 
 ## Project status
 
-The project builds a Windows x64 command-line executable. It includes an initial PKT 3.1 record writer and an optional Npcap backend that lists capture interfaces and saves raw captured frames to standard PCAP files.
+The project builds a Windows x64 command-line executable. It includes an initial PKT 3.1 record writer and an optional Npcap backend that lists capture interfaces, saves raw frames to PCAP, and feeds live IPv4/TCP frames through the parser and bidirectional connection tracker.
 
 **Not implemented yet:** packet/frame parsing, connection tracking, WoW session framing/opcode extraction, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
 
@@ -16,7 +16,7 @@ The project builds a Windows x64 command-line executable. It includes an initial
 - Initial PKT 3.1 header and record serialization with a synthetic regression test.
 - Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
 - Initial unit-tested TCP byte-stream reassembler for a single direction of a connection.
-- IPv4/TCP segment parser for Ethernet (including VLAN), raw IPv4, and BSD loopback PCAP link types.
+- IPv4/TCP segment parser for Ethernet (including VLAN), raw IPv4, and BSD loopback PCAP link types.\n- Bidirectional IPv4 TCP connection tracking integrated into the optional live Npcap capture loop; capture summary reports parsed segments, tracked connections, and reconstructed byte counts.
 - GitHub Actions runs CTest before publishing the default Windows executable.
 
 ## Requirements
@@ -61,7 +61,7 @@ Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you k
 
 ## Next protocol stage
 
-The capture backend deliberately writes PCAP, not PKT. The current reassembler handles out-of-order bytes, duplicate/retransmitted data, overlaps, 32-bit sequence wraparound, and a bounded pending buffer for one direction of one connection. It does not yet parse frames, track connection tuples or lifecycle, report/resolve permanent gaps, or handle IPv6. See [TCP reassembly design](docs/tcp-reassembly.md) and [TCP packet parser](docs/tcp-packet-parser.md). WoW framing/opcodes and PKT conversion remain later stages.
+The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. Reassembled bytes are currently counted, not yet decoded or written to PKT. IPv6, IP fragment reassembly, TCP connection expiry/lifecycle cleanup, permanent-gap reporting, WoW session framing/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
 
 ## Privacy
 
