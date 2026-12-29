@@ -8,7 +8,7 @@ A Windows-focused, passive World of Warcraft Retail network capture and packet-f
 
 ## Project status
 
-The project builds a Windows x64 command-line executable. It includes an initial PKT 3.1 record writer and an optional Npcap backend that lists capture interfaces, saves raw frames to PCAP, and feeds live IPv4/TCP frames through the parser and bidirectional connection tracker.
+The project builds a Windows x64 interactive console executable. Run `WoWSniffer.exe` by double-clicking it: choose menu options with the number keys; no command-line arguments or manually opened terminal are required. It includes an initial PKT 3.1 record writer and an optional Npcap backend that lists capture interfaces, saves raw frames to PCAP, and feeds live IPv4/TCP frames through the parser and bidirectional connection tracker.
 
 **Not implemented yet:** Retail 12.1.7.71586-specific header decryption/framing, opcode extraction from live traffic, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
 
@@ -23,7 +23,7 @@ The project builds a Windows x64 command-line executable. It includes an initial
 - IPv4/TCP segment parser for Ethernet (including VLAN), raw IPv4, and BSD loopback PCAP link types.
 - Bidirectional IPv4 TCP connection tracking integrated into the optional live Npcap capture loop, with idle expiry, RST/FIN cleanup, a 4096-flow default cap, and lifecycle counters.
 - Incremental bounded frame assembler with a pluggable build-specific header decoder; synthetic tests cover split and coalesced frames.
-- GitHub Actions downloads the official Npcap SDK, compiles the Npcap-enabled Windows x64 executable, runs CTest, and publishes the resulting executable as `WoWSniffer-windows-x64-npcap`.
+- GitHub Actions downloads the official Npcap SDK, compiles the Npcap-enabled Windows x64 interactive console executable, and runs CTest. Release builds are published in GitHub Releases.
 
 ## Requirements
 
@@ -32,44 +32,16 @@ The project builds a Windows x64 command-line executable. It includes an initial
 - CMake 3.24+
 - Npcap runtime and Npcap SDK for live capture
 
-## Build without Npcap
+## Run the application
 
-This produces the base executable and PKT writer test:
+1. Install the Npcap runtime (the packet-capture driver).
+2. Download `WoWSniffer.exe` from the repository's [Releases](https://github.com/Osleyder1985/WoWSniffer/releases) page.
+3. Double-click `WoWSniffer.exe`.
+4. Choose an option from the on-screen menu. During capture, press ENTER to stop and close the PCAP file.
 
-```powershell
-cmake -S . -B build -A x64 -DBUILD_TESTING=ON
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
-```
+The Windows build is compiled against the Npcap SDK; the Npcap runtime/driver must also be installed on the computer. If Windows reports a permissions error, run the application with the permissions required by the local Npcap installation.
 
-## Build with Npcap
-
-Install the Npcap runtime and SDK. Set `NPCAP_SDK` to the SDK directory containing `Include` and `Lib\\x64`, then:
-
-```powershell
-cmake -S . -B build-npcap -A x64 -DBUILD_TESTING=ON -DWOWSNIFFER_WITH_NPCAP=ON
-cmake --build build-npcap --config Release --parallel
-```
-
-List interfaces:
-
-```powershell
-.\\build-npcap\\Release\\WoWSniffer.exe --list-interfaces
-```
-
-Analyze an existing PCAP file (this reports TCP reassembly and V2 preface diagnostics; it does not decrypt or export PKT):
-
-```powershell
-.\\build-npcap\\Release\\WoWSniffer.exe --analyze-pcap session.pcap
-```
-
-Capture to a PCAP file (replace the interface name with one shown above):
-
-```powershell
-.\\build-npcap\\Release\\WoWSniffer.exe --capture "\\Device\\NPF_{INTERFACE-GUID}" --output session.pcap --filter "tcp"
-```
-
-Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you know the relevant ports or hosts. The backend opens interfaces in non-promiscuous mode by default. Capturing broad TCP traffic can still collect unrelated and sensitive data. The CI artifact is compiled against the Npcap SDK; the Npcap runtime/driver must still be installed on the machine where live capture is used.
+The menu can list network interfaces, capture TCP traffic to a PCAP file, and analyze an existing PCAP. It does not require the user to type command-line switches. PCAP capture is not PKT capture, and the current version does not claim to decrypt or decode live Retail packets.
 
 ## Next protocol stage
 
