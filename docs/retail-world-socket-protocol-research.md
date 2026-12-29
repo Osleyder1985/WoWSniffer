@@ -1,0 +1,43 @@
+# Retail world-socket protocol research
+
+## Scope and evidence
+
+This note records protocol architecture observations from the public TrinityCore server implementation and WowPacketParser input reader. These projects are useful technical references, but TrinityCore is an open-source server implementation, not proof that every detail matches Blizzard's production infrastructure. No third-party implementation code is copied here.
+
+References:
+- [TrinityCore WorldSocket.cpp](https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Server/WorldSocket.cpp)
+- [TrinityCore WorldSocket.h](https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Server/WorldSocket.h)
+- [WowPacketParser BinaryPacketReader.cs](https://github.com/TrinityCore/WowPacketParser/blob/master/WowPacketParser/Loading/BinaryPacketReader.cs)
+- [Retail 12.1.7.71586 opcode baseline](retail-12.1.7.71586.md)
+
+## Findings
+
+1. **Connection preface exists before normal world packets.** TrinityCore's world-socket initializer expects a direction-specific ASCII connection marker ending in a newline before it starts normal packet processing. This is a separate stage from TCP segmentation and packet framing.
+
+2. **The reference server uses a fixed-size packet header.** Its packed outgoing header contains a 32-bit size and a 12-byte tag. Its incoming header extends that structure with a 32-bit encrypted opcode. The reference implementation validates packet sizes before allocating payload buffers.
+
+3. **The header is not always directly readable from a passive capture.** The reference implementation attempts a header decrypt when the size field is invalid, and decrypts the packet data before reading the opcode. After the encrypted-mode acknowledgement, it initializes per-connection packet cryptography. A sniffer therefore needs the correct per-session cryptographic state to decode protected traffic; TCP reassembly alone is insufficient.
+
+4. **Authentication and encryption are connection-state dependent.** The reference implementation has explicit pre-authentication, waiting-for-encryption-acknowledgement, and authenticated states. A future decoder must model the state transition and maintain independent directional state for each TCP connection. It must not assume that one global cipher state applies to all connections.
+
+5. **Compression is another layer.** The reference server may compress sufficiently large outgoing packets before encryption. Once the payload is decrypted, a decoder may still need to recognize and decompress the relevant packet form before exposing the original opcode and payload.
+
+6. **WowPacketParser consumes packet records, not raw TCP streams.** Its PKT reader parses the PKT header and per-record metadata, then reads the already extracted opcode and payload. It does not provide the missing live TCP framing, connection-state tracking, or Retail session decryption stage.
+
+## Consequences for WoWSniffer
+
+The implementation should be staged as follows:
+
+- Keep TCP capture and bidirectional reassembly independent from the game protocol.
+- Add a connection-scoped protocol state machine for the connection preface and authentication/encryption transition.
+- Define a versioned packet-header decoder interface; do not hard-code a guessed Retail header format into the generic assembler.
+- Keep cryptographic state directional and per connection. Do not log or persist session secrets.
+- Decode/decompress only after the relevant framing and cryptographic steps have been positively identified.
+- Emit PKT records only after direction, timestamp, opcode, and payload boundaries are known.
+- Validate generated files with WowPacketParser; a successful C++ build is not protocol validation.
+
+## Current status
+
+The repository currently has TCP reassembly, TCP connection tracking, a generic bounded frame assembler, PKT serialization, and build metadata for Retail 12.1.7.71586. It does **not** yet implement the connection preface parser, a Retail 12.1.7.71586 wire-header decoder, session cryptography, compression decoding, or PCAP-to-PKT conversion.
+
+Without a representative capture or a separately documented, independently verifiable protocol specification for the target client, those missing details must remain unimplemented rather than be filled with assumptions.
