@@ -1,62 +1,135 @@
 #include "wowsniffer/tcp_connection_tracker.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace wowsniffer {
 namespace {
+constexpr std::uint8_t tcp_fin = 0x01;
 constexpr std::uint8_t tcp_syn = 0x02;
+constexpr std::uint8_t tcp_rst = 0x04;
+constexpr std::uint8_t tcp_ack = 0x10;
 } // namespace
 
-TcpConnectionTracker::TcpConnectionTracker(std::size_t max_pending_bytes_per_direction)
-    : max_pending_bytes_(max_pending_bytes_per_direction) {}
+TcpConnectionTracker::TcpConnectionTracker(std::size_t max_pending_bytes_per_direction,
+                                           std::size_t max_connections,
+                                           std::uint64_t idle_timeout_ms)
+    : max_pending_bytes_(max_pending_bytes_per_direction),
+      max_connections_(max_connections),
+      idle_timeout_ms_(idle_timeout_ms) {}
 
-std::vector<ReassembledTcpData> TcpConnectionTracker::push(const TcpSegment& segment) {
+void TcpConnectionTracker::expire(std::uint64_t timestamp_ms) {
+    if (idle_timeout_ms_ == 0)
+        return;
+    for (auto it = connections_.begin(); it != connections_.end();) {
+        const auto last = it->second.last_seen_ms;
+        if (timestamp_ms >= last && timestamp_ms - last > idle_timeout_ms_) {
+            it = connections_.erase(it);
+            ++expired_connections_;
+        } else {
+            ++it;
+        }
+    }
+}
+
+void TcpConnectionTracker::evict_oldest() {
+    if (connections_.empty())
+        return;
+    auto oldest = connections_.begin();
+    for (auto it = std::next(connections_.begin()); it != connections_.end(); ++it) {
+        if (it->second.last_seen_ms < oldest->second.last_seen_ms)
+            oldest = it;
+    }
+    connections_.erase(oldest);
+    ++evicted_connections_;
+}
+
+std::vector<ReassembledTcpData> TcpConnectionTracker::push(
+    const TcpSegment& segment, std::uint64_t timestamp_ms) {
+    expire(timestamp_ms);
+
     const Endpoint source{segment.source_ipv4, segment.source_port};
     const Endpoint destination{segment.destination_ipv4, segment.destination_port};
     const bool forward = source < destination;
     const FlowKey key{forward ? source : destination, forward ? destination : source};
 
-    auto [it, inserted] = connections_.try_emplace(key);
-    (void)inserted;
+    const bool syn = (segment.flags & tcp_syn) != 0;
+    const bool ack = (segment.flags & tcp_ack) != 0;
+    auto it = connections_.find(key);
+
+    // A new client SYN with a different initial sequence marks reuse of the
+    // same four-tuple, not a retransmission of the old SYN.
+    if (it != connections_.end() && syn && !ack) {
+        const Direction& existing = forward ? it->second.first_to_second
+                                             : it->second.second_to_first;
+        if (existing.syn_sequence && *existing.syn_sequence != segment.sequence) {
+            connections_.erase(it);
+            it = connections_.end();
+        }
+    }
+
+    if (it == connections_.end()) {
+        if (max_connections_ == 0)
+            return {};
+        if (connections_.size() >= max_connections_)
+            evict_oldest();
+        it = connections_.try_emplace(key).first;
+    }
+
     Connection& connection = it->second;
+    connection.last_seen_ms = timestamp_ms;
     Direction& direction = forward ? connection.first_to_second
                                    : connection.second_to_first;
 
-    const bool syn = (segment.flags & tcp_syn) != 0;
-
-    // SYN consumes one sequence number. Do not reset an already established
-    // direction on retransmitted SYN packets.
-    if (syn && !direction.stream.has_value()) {
-        direction.stream.emplace(segment.sequence + 1U, max_pending_bytes_);
+    if (syn) {
+        if (!direction.stream.has_value())
+            direction.stream.emplace(segment.sequence + 1U, max_pending_bytes_);
+        if (!ack)
+            direction.syn_sequence = segment.sequence;
     }
 
-    if (segment.payload.empty()) {
-        return {};
+    std::vector<ReassembledTcpData> output;
+    if (!segment.payload.empty()) {
+        if (!direction.stream.has_value())
+            direction.stream.emplace(segment.sequence, max_pending_bytes_);
+
+        const std::uint32_t payload_sequence = segment.sequence + (syn ? 1U : 0U);
+        auto bytes = direction.stream->push(payload_sequence, segment.payload);
+        if (!bytes.empty()) {
+            ReassembledTcpData result;
+            result.source_ipv4 = segment.source_ipv4;
+            result.destination_ipv4 = segment.destination_ipv4;
+            result.source_port = segment.source_port;
+            result.destination_port = segment.destination_port;
+            result.payload = std::move(bytes);
+            output.push_back(std::move(result));
+        }
     }
 
-    if (!direction.stream.has_value()) {
-        // Mid-stream capture: the first observed payload becomes our baseline.
-        direction.stream.emplace(segment.sequence, max_pending_bytes_);
+    if ((segment.flags & tcp_rst) != 0) {
+        connections_.erase(key);
+        ++reset_connections_;
+        return output;
     }
 
-    const std::uint32_t payload_sequence = segment.sequence + (syn ? 1U : 0U);
-    auto bytes = direction.stream->push(payload_sequence, segment.payload);
-    if (bytes.empty()) {
-        return {};
-    }
+    if ((segment.flags & tcp_fin) != 0)
+        direction.fin_seen = true;
 
-    ReassembledTcpData result;
-    result.source_ipv4 = segment.source_ipv4;
-    result.destination_ipv4 = segment.destination_ipv4;
-    result.source_port = segment.source_port;
-    result.destination_port = segment.destination_port;
-    result.payload = std::move(bytes);
-    return {std::move(result)};
+    const Connection& current = connections_.at(key);
+    if (current.first_to_second.fin_seen && current.second_to_first.fin_seen) {
+        connections_.erase(key);
+        ++closed_connections_;
+    }
+    return output;
 }
 
 TcpConnectionTrackerStats TcpConnectionTracker::stats() const noexcept {
     TcpConnectionTrackerStats result;
     result.connections = connections_.size();
+    result.expired_connections = expired_connections_;
+    result.evicted_connections = evicted_connections_;
+    result.closed_connections = closed_connections_;
+    result.reset_connections = reset_connections_;
     for (const auto& [key, connection] : connections_) {
         (void)key;
         result.directions_initialized += connection.first_to_second.stream.has_value();
