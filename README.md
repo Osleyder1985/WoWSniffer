@@ -17,7 +17,7 @@ The project builds a Windows x64 command-line executable. It includes an initial
 - Optional Npcap live capture: enumerate interfaces, apply a user-supplied BPF filter, and write raw frames to PCAP.
 - Initial unit-tested TCP byte-stream reassembler for a single direction of a connection.
 - IPv4/TCP segment parser for Ethernet (including VLAN), raw IPv4, and BSD loopback PCAP link types.
-- Bidirectional IPv4 TCP connection tracking integrated into the optional live Npcap capture loop; capture summary reports parsed segments, tracked connections, and reconstructed byte counts.
+- Bidirectional IPv4 TCP connection tracking integrated into the optional live Npcap capture loop, with idle expiry, RST/FIN cleanup, a 4096-flow default cap, and lifecycle counters.
 - Incremental bounded frame assembler with a pluggable build-specific header decoder; synthetic tests cover split and coalesced frames.
 - GitHub Actions runs CTest before publishing the default Windows executable.
 
@@ -63,7 +63,7 @@ Press Ctrl+C to stop and flush the capture. Use a narrower BPF filter when you k
 
 ## Next protocol stage
 
-The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. Reassembled bytes are currently counted, not yet passed through a build-specific WoW header/crypto profile or written to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, TCP connection expiry/lifecycle cleanup, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
+The capture backend writes PCAP while simultaneously parsing supported IPv4/TCP frames and tracking each connection in both directions. Reassembled bytes are currently counted, not yet passed through a build-specific WoW header/crypto profile or written to PKT. The generic frame assembler is a tested boundary only; it does not decode real WoW Retail traffic. IPv6, IP fragment reassembly, permanent-gap reporting, build-specific WoW header decryption/opcodes, and PCAP-to-PKT conversion remain future stages. See [TCP reassembly design](docs/tcp-reassembly.md), [TCP packet parser](docs/tcp-packet-parser.md), and [TCP connection tracking](docs/tcp-connection-tracking.md).
 
 ## Privacy
 
