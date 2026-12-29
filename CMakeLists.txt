@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
-project(WoWSniffer VERSION 0.1.0 LANGUAGES CXX)
+project(WoWSniffer VERSION 0.2.0 LANGUAGES CXX)
 
 option(WOWSNIFFER_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(WOWSNIFFER_WITH_NPCAP "Build the optional Npcap live-capture backend" OFF)
 
 add_executable(WoWSniffer
     src/main.cpp
@@ -10,6 +11,34 @@ add_executable(WoWSniffer
 
 target_compile_features(WoWSniffer PRIVATE cxx_std_20)
 target_include_directories(WoWSniffer PRIVATE include)
+
+if(WOWSNIFFER_WITH_NPCAP)
+    if(NOT WIN32)
+        message(FATAL_ERROR "The Npcap backend is currently supported on Windows only.")
+    endif()
+
+    find_path(NPCAP_INCLUDE_DIR NAMES pcap.h
+        HINTS "$ENV{NPCAP_SDK}/Include" "C:/Npcap SDK/Include")
+    find_library(NPCAP_WPCAP_LIBRARY NAMES wpcap
+        HINTS "$ENV{NPCAP_SDK}/Lib/x64" "C:/Npcap SDK/Lib/x64")
+    find_library(NPCAP_PACKET_LIBRARY NAMES Packet
+        HINTS "$ENV{NPCAP_SDK}/Lib/x64" "C:/Npcap SDK/Lib/x64")
+
+    if(NOT NPCAP_INCLUDE_DIR OR NOT NPCAP_WPCAP_LIBRARY OR NOT NPCAP_PACKET_LIBRARY)
+        message(FATAL_ERROR
+            "Npcap SDK not found. Set NPCAP_SDK to the SDK directory containing Include and Lib/x64.")
+    endif()
+
+    target_sources(WoWSniffer PRIVATE src/capture.cpp)
+    target_include_directories(WoWSniffer PRIVATE "${NPCAP_INCLUDE_DIR}")
+    target_compile_definitions(WoWSniffer PRIVATE WOWSNIFFER_WITH_NPCAP=1)
+    target_link_libraries(WoWSniffer PRIVATE
+        "${NPCAP_WPCAP_LIBRARY}"
+        "${NPCAP_PACKET_LIBRARY}"
+        ws2_32
+        iphlpapi
+    )
+endif()
 
 if(MSVC)
     target_compile_options(WoWSniffer PRIVATE /W4 /permissive-)
