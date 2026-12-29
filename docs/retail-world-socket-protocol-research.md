@@ -84,3 +84,15 @@ The reference class and its implementation are GPL-licensed. This repository rec
 WoWSniffer now contains an isolated authenticated-decryption primitive backed by Windows CNG (BCrypt). It accepts an explicit 32-byte key, 12-byte nonce, ciphertext, 16-byte authentication tag, and optional associated data. A known-answer test uses the published all-zero AES-256-GCM vector and also verifies that a modified tag is rejected.
 
 This is deliberately a cryptographic building block, not a TrinityCore/Blizzard session decoder. It does not derive keys from login traffic, construct the protocol nonce from packet counters, decide what bytes are authenticated, or alter the live capture pipeline. The exact protocol use of AES-GCM, nonce construction, tag placement, and key derivation still requires validation against authoritative, build-matched evidence before integration. On non-Windows platforms this backend reports unsupported rather than silently substituting another implementation.
+
+
+## Directional nonce sequence (TrinityCore reference only)
+
+A separate `TrinityCoreV2NonceSequence` now models the two independent 64-bit counters and the 12-byte IV layout observed in TrinityCore's public `WorldPacketCrypt.cpp`:
+
+- Client-to-server receive: little-endian 64-bit client counter followed by little-endian `0x544E4C43` (`CLNT` bytes).
+- Server-to-client send: little-endian 64-bit server counter followed by little-endian `0x52565253` (`SRVR` bytes).
+- Reading/peeking a nonce does not advance its counter. The caller commits advancement only after the authenticated operation succeeds.
+- Counter overflow is rejected rather than wrapping and risking nonce reuse. State is intended to be owned by one connection and reset only for a new session.
+
+This helper is deliberately not connected to the live capture path. Its constants and behavior are documented from TrinityCore's public reference implementation, not asserted as Blizzard Retail 12.1.7.71586 protocol facts. See [WorldPacketCrypt.cpp](https://master.trinitycore.net/d8/d0e/worldpacketcrypt_8cpp_source), especially the IV constructor and directional receive/send functions.
