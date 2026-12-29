@@ -12,15 +12,16 @@ int main() {
         return 1;
     }
 
-    const auto* retail_1205 = find_client_build_profile(67823U);
-    if (!retail_1205 || retail_1205->version != "12.0.5" ||
-        retail_1205->opcode_dictionary_build != 66741U) {
-        std::cerr << "Retail 12.0.5.67823 profile mapping failed\n";
+    // This application is deliberately single-build; older and unknown
+    // clients must not be silently accepted.
+    if (find_client_build_profile(67823U) != nullptr ||
+        find_client_build_profile(1U) != nullptr) {
+        std::cerr << "Unsupported client build unexpectedly resolved\n";
         return 1;
     }
 
-    if (find_client_build_profile(1U) != nullptr) {
-        std::cerr << "Unknown build unexpectedly resolved\n";
+    if (client_build_profiles.size() != 1U) {
+        std::cerr << "Unexpected number of supported client profiles\n";
         return 1;
     }
 
