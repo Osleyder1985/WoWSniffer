@@ -50,7 +50,7 @@ int analyze_pcap_file(std::string_view input_path) {
     char error_buffer[PCAP_ERRBUF_SIZE]{};
     pcap_t* handle = pcap_open_offline(file_name.c_str(), error_buffer);
     if (handle == nullptr) {
-        std::cerr << "Cannot open PCAP file: " << error_buffer << '\\n';
+        std::cerr << "Cannot open PCAP file: " << error_buffer << '\n';
         return 1;
     }
 
@@ -71,7 +71,7 @@ int analyze_pcap_file(std::string_view input_path) {
         if (status == -2)
             break;
         if (status == -1) {
-            std::cerr << "PCAP read failed: " << pcap_geterr(handle) << '\\n';
+            std::cerr << "PCAP read failed: " << pcap_geterr(handle) << '\n';
             result = 1;
             break;
         }
@@ -104,20 +104,20 @@ int analyze_pcap_file(std::string_view input_path) {
     pcap_close(handle);
     const auto tracker_stats = tracker.stats();
     const auto preface_stats = preface_tracker.stats();
-    std::cout << "PCAP analysis complete: " << file_name << "\\n"
-              << "Link type: " << link_type << '\\n'
-              << "Frames read: " << captured_frames << '\\n'
-              << "TCP segments parsed: " << parsed_tcp_segments << '\\n'
-              << "Tracked connections: " << tracker_stats.connections << '\\n'
-              << "Reassembled chunks: " << emitted_stream_chunks << '\\n'
-              << "Reassembled bytes: " << reconstructed_bytes << '\\n'
+    std::cout << "PCAP analysis complete: " << file_name << "\n"
+              << "Link type: " << link_type << '\n'
+              << "Frames read: " << captured_frames << '\n'
+              << "TCP segments parsed: " << parsed_tcp_segments << '\n'
+              << "Tracked connections: " << tracker_stats.connections << '\n'
+              << "Reassembled chunks: " << emitted_stream_chunks << '\n'
+              << "Reassembled bytes: " << reconstructed_bytes << '\n'
               << "Retail V2 prefaces matched (directions): "
-              << preface_stats.matched_directions << '\\n'
+              << preface_stats.matched_directions << '\n'
               << "Non-matching prefaces (directions): "
-              << preface_stats.rejected_directions << '\\n'
+              << preface_stats.rejected_directions << '\n'
               << "Streams with unknown initiator direction: "
-              << preface_stats.unknown_directions << '\\n'
-              << "Bytes after matched prefaces: " << post_preface_bytes << '\\n';
+              << preface_stats.unknown_directions << '\n'
+              << "Bytes after matched prefaces: " << post_preface_bytes << '\n';
     return result;
 }
 
