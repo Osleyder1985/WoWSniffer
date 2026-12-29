@@ -21,15 +21,20 @@ jobs:
           $sdkRoot = Join-Path $env:RUNNER_TEMP "npcap-sdk"
           Invoke-WebRequest -Uri "https://npcap.com/dist/npcap-sdk-1.17.zip" -OutFile $archive
           Expand-Archive -LiteralPath $archive -DestinationPath $sdkRoot -Force
-          $candidate = Get-ChildItem -LiteralPath $sdkRoot -Directory -Recurse |
-            Where-Object { Test-Path (Join-Path $_.FullName "Include/pcap.h") } |
+          $candidates = @($sdkRoot) + @(
+            Get-ChildItem -LiteralPath $sdkRoot -Directory -Recurse |
+              ForEach-Object { $_.FullName }
+          )
+          $sdk = $candidates |
+            Where-Object { Test-Path (Join-Path $_ "Include/pcap.h") } |
             Select-Object -First 1
-          if ($null -eq $candidate) {
+          if ($null -eq $sdk) {
             throw "Npcap SDK archive does not contain Include/pcap.h"
           }
-          $sdk = $candidate.FullName
-          if (-not (Test-Path (Join-Path $sdk "Lib/x64/wpcap.lib"))) {
-            throw "Npcap SDK x64 wpcap.lib was not found"
+          foreach ($library in @("wpcap.lib", "Packet.lib")) {
+            if (-not (Test-Path (Join-Path $sdk "Lib/x64/$library"))) {
+              throw "Npcap SDK x64 $library was not found"
+            }
           }
           "NPCAP_SDK=$sdk" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
