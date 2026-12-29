@@ -25,7 +25,8 @@ std::vector<WoWFrame> WoWFrameAssembler::append(
     }
 
     if (read_offset_ != 0) {
-        buffer_.erase(buffer_.begin(),\n                      buffer_.begin() + static_cast<std::ptrdiff_t>(read_offset_));
+        buffer_.erase(buffer_.begin(),
+                      buffer_.begin() + static_cast<std::ptrdiff_t>(read_offset_));
         read_offset_ = 0;
     }
     buffer_.insert(buffer_.end(), bytes.begin(), bytes.end());
