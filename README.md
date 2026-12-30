@@ -8,7 +8,7 @@ A Windows-focused, passive World of Warcraft Retail network capture and packet-f
 
 ## Project status
 
-The project builds a Windows x64 executable intended to start capture automatically when double-clicked. The Npcap backend detects `_retail_\\Wow.exe`, verifies its Windows file-version resource is exactly `12.1.7.71586`, enumerates all active IPv4/TCP connections owned by that process, and automatically selects the matching Npcap interface. During capture it refreshes the process connection table every second and adds newly observed TCP endpoint pairs to the capture filter. Only frames matching the detected WoW endpoint pairs are written to the PCAP file. IPv6 is not yet supported.
+The Windows x64 Npcap executable detects `_retail_\\Wow.exe` and accepts only file-version metadata matching `12.1.7.71586`. Once the exact client process is detected, it opens capture workers on the available Npcap interfaces before waiting for TCP connections. Each worker refreshes the process-owned IPv4/TCP connection table every 100 ms and writes only frames matching endpoint pairs assigned to that interface. The early start is intended to reduce missed connection-start packets, but the first SYN is not guaranteed until validated in a live session. IPv6 and UDP are not supported.
 
 **Not implemented yet:** Retail 12.1.7.71586-specific header decryption/framing, opcode extraction from live traffic, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
 
@@ -41,7 +41,7 @@ The project builds a Windows x64 executable intended to start capture automatica
 
 The Windows build is compiled against the Npcap SDK; the Npcap runtime/driver must also be installed on the computer. If Windows reports a permissions error, run the application with the permissions required by the local Npcap installation.
 
-No interface selection, menu navigation, or command-line switches are required for automatic capture. PCAP capture is not PKT capture, and the current version does not claim to decrypt or decode live Retail packets.
+No interface selection, menu navigation, or command-line switches are required for automatic capture. The program starts one capture worker per enumerated Npcap interface; unrelated frames are filtered before they are written to the output PCAP. PCAP capture is not PKT capture, and the current version does not claim to decrypt or decode live Retail packets.
 
 ## Next protocol stage
 
