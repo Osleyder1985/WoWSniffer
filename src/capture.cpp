@@ -334,6 +334,7 @@ int capture_to_pcap(std::string_view interface_name,
         if (owner_process_id != 0 && std::chrono::steady_clock::now() >= next_connection_refresh) {
             const auto current = detect_wow_retail_connections(owner_process_id);
             for (const auto& candidate : current) {
+                if (candidate.interface_name != device_name) continue;
                 const bool known = std::any_of(watched_connections.begin(), watched_connections.end(),
                     [&](const auto& item) { return item.local_address == candidate.local_address &&
                         item.remote_address == candidate.remote_address &&
@@ -345,7 +346,7 @@ int capture_to_pcap(std::string_view interface_name,
                               << ":" << candidate.remote_port << "\n";
                 }
             }
-            next_connection_refresh = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+            next_connection_refresh = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
         }
         pcap_pkthdr* packet_header = nullptr;
         const u_char* packet_data = nullptr;
