@@ -34,22 +34,33 @@ int main() {
     std::atomic_bool stop{false};
     std::atomic_int capture_errors{0};
     std::thread coordinator([&] {
-        std::vector<std::string> active_interfaces;
         std::vector<std::thread> capture_workers;
+        std::atomic_bool worker_stop{false};
         std::optional<unsigned long> active_pid;
+
+        const auto stop_workers = [&] {
+            worker_stop.store(true);
+            for (auto& worker : capture_workers)
+                if (worker.joinable()) worker.join();
+            capture_workers.clear();
+        };
 
         while (!stop.load()) {
             const auto pid = wowsniffer::detect_wow_retail_process();
             if (!pid) {
+                if (active_pid) {
+                    stop_workers();
+                    active_pid.reset();
+                }
                 std::cout << "Esperando WoW Retail 12.1.7.71586...\\r" << std::flush;
-                active_pid.reset();
                 std::this_thread::sleep_for(std::chrono::milliseconds(500));
                 continue;
             }
 
             if (!active_pid || *active_pid != *pid) {
+                if (active_pid) stop_workers();
+                worker_stop.store(false);
                 active_pid = pid;
-                active_interfaces.clear();
                 const auto interfaces = wowsniffer::capture_interfaces();
                 if (interfaces.empty()) {
                     std::cerr << "\\nNo se encontraron interfaces de captura Npcap.\\n";
@@ -59,10 +70,10 @@ int main() {
                 std::cout << "\\nCliente Retail verificado (PID " << *pid << ").\\n"
                           << "Preparando captura anticipada antes de que se establezcan conexiones...\\n";
 
+                std::size_t interface_index = 0;
                 for (const auto& [interface_name, description] : interfaces) {
                     if (interface_name.empty()) continue;
-                    active_interfaces.push_back(interface_name);
-                    const auto interface_index = active_interfaces.size();
+                    ++interface_index;
                     const auto interface_label = description.empty() ? interface_name : description;
                     std::string output = "WoWSniffer-Retail-12.1.7";
                     if (interface_index > 1)
@@ -76,7 +87,7 @@ int main() {
                     capture_workers.emplace_back([&, interface_name, output_name = std::move(output),
                                                    process_id = *pid] {
                         if (wowsniffer::capture_to_pcap(interface_name, output_name,
-                                "tcp", &stop, process_id) != 0)
+                                "tcp", &worker_stop, process_id) != 0)
                             ++capture_errors;
                     });
                 }
@@ -85,8 +96,7 @@ int main() {
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         }
 
-        for (auto& worker : capture_workers)
-            if (worker.joinable()) worker.join();
+        stop_workers();
     });
     std::string line;
     std::getline(std::cin, line);
