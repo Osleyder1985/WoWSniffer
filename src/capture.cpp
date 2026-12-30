@@ -16,6 +16,10 @@
 #include <chrono>
 #include <mutex>
 #include <deque>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <iomanip>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <windows.h>
@@ -199,6 +203,59 @@ int list_capture_interfaces() {
     return 0;
 }
 
+namespace {
+struct DirectionCaptureStats {
+    std::uint64_t segments{};
+    std::uint64_t payload_bytes{};
+    std::uint64_t syn{};
+    std::uint64_t ack{};
+    std::uint64_t fin{};
+    std::uint64_t rst{};
+    std::uint64_t overlap_bytes{};
+    std::uint64_t first_timestamp_ms{};
+    std::uint64_t last_timestamp_ms{};
+    bool has_timestamp{};
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> sequence_ranges;
+};
+
+std::uint64_t add_sequence_range(DirectionCaptureStats& stats,
+                                 std::uint64_t begin, std::uint64_t end) {
+    if (begin >= end) return 0;
+    std::uint64_t overlap = 0;
+    for (const auto& range : stats.sequence_ranges) {
+        const auto left = std::max(begin, range.first);
+        const auto right = std::min(end, range.second);
+        if (right > left) overlap += right - left;
+    }
+    stats.overlap_bytes += overlap;
+    std::pair<std::uint64_t, std::uint64_t> merged{begin, end};
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> next;
+    next.reserve(stats.sequence_ranges.size() + 1);
+    bool inserted = false;
+    for (const auto& range : stats.sequence_ranges) {
+        if (range.second < merged.first) {
+            next.push_back(range);
+        } else if (merged.second < range.first) {
+            if (!inserted) { next.push_back(merged); inserted = true; }
+            next.push_back(range);
+        } else {
+            merged.first = std::min(merged.first, range.first);
+            merged.second = std::max(merged.second, range.second);
+        }
+    }
+    if (!inserted) next.push_back(merged);
+    stats.sequence_ranges = std::move(next);
+    return overlap;
+}
+std::string endpoint_text(std::uint32_t address, std::uint16_t port) {
+    IN_ADDR value{};
+    value.S_un.S_addr = htonl(address);
+    char text[INET_ADDRSTRLEN]{};
+    const char* converted = InetNtopA(AF_INET, &value, text, sizeof(text));
+    return std::string(converted ? converted : "?") + ":" + std::to_string(port);
+}
+} // namespace
+
 int analyze_pcap_file(std::string_view input_path) {
     const std::string file_name(input_path);
     char error_buffer[PCAP_ERRBUF_SIZE]{};
@@ -216,6 +273,7 @@ int analyze_pcap_file(std::string_view input_path) {
     std::uint64_t emitted_stream_chunks = 0;
     std::uint64_t reconstructed_bytes = 0;
     std::uint64_t post_preface_bytes = 0;
+    std::map<std::string, DirectionCaptureStats> direction_stats;
     int result = 0;
 
     while (true) {
@@ -244,6 +302,27 @@ int analyze_pcap_file(std::string_view input_path) {
         const auto timestamp_ms =
             static_cast<std::uint64_t>(packet_header->ts.tv_sec) * 1000U +
             static_cast<std::uint64_t>(packet_header->ts.tv_usec) / 1000U;
+        auto& direction = direction_stats[
+            endpoint_text(segment.source_ipv4, segment.source_port) + " -> " +
+            endpoint_text(segment.destination_ipv4, segment.destination_port)];
+        ++direction.segments;
+        direction.payload_bytes += segment.payload.size();
+        direction.syn += (segment.flags & 0x02U) != 0;
+        direction.ack += (segment.flags & 0x10U) != 0;
+        direction.fin += (segment.flags & 0x01U) != 0;
+        direction.rst += (segment.flags & 0x04U) != 0;
+        if (!direction.has_timestamp) {
+            direction.first_timestamp_ms = timestamp_ms;
+            direction.has_timestamp = true;
+        }
+        direction.last_timestamp_ms = timestamp_ms;
+        if (!segment.payload.empty()) {
+            const std::uint64_t sequence_begin =
+                static_cast<std::uint64_t>(segment.sequence) +
+                (((segment.flags & 0x02U) != 0) ? 1U : 0U);
+            add_sequence_range(direction, sequence_begin,
+                               sequence_begin + segment.payload.size());
+        }
         const auto chunks = tracker.push(segment, timestamp_ms);
         for (const auto& chunk : chunks) {
             ++emitted_stream_chunks;
@@ -258,7 +337,43 @@ int analyze_pcap_file(std::string_view input_path) {
     pcap_close(handle);
     const auto tracker_stats = tracker.stats();
     const auto preface_stats = preface_tracker.stats();
-    std::cout << "PCAP analysis complete: " << file_name << "\n"
+
+    const std::string report_path = file_name + ".analysis.txt";
+    std::ofstream report(report_path, std::ios::out | std::ios::trunc);
+    if (report) {
+        report << "WoWSniffer PCAP diagnostic report\\n"
+               << "Input: " << file_name << "\\n"
+               << "Scope: IPv4/TCP only; this report does not decode WoW opcodes.\\n"
+               << "Sequence overlap is an estimate from observed payload sequence ranges; "
+                  "32-bit TCP sequence wrap is not normalized.\\n\\n"
+               << "Frames: " << captured_frames << "\\n"
+               << "Parsed TCP segments: " << parsed_tcp_segments << "\\n"
+               << "Reassembled chunks: " << emitted_stream_chunks << "\\n"
+               << "Reassembled bytes: " << reconstructed_bytes << "\\n"
+               << "TCP tracker active connections at EOF: " << tracker_stats.connections << "\\n"
+               << "TrinityCore reference V2 marker matches (directions): "
+               << preface_stats.matched_directions << "\\n"
+               << "Bytes after matched reference markers: " << post_preface_bytes << "\\n\\n"
+               << "DIRECTIONAL FLOWS\\n";
+        for (const auto& [flow, stats] : direction_stats) {
+            report << flow << "\\n"
+                   << "  segments=" << stats.segments
+                   << " payload_bytes=" << stats.payload_bytes
+                   << " syn=" << stats.syn << " ack=" << stats.ack
+                   << " fin=" << stats.fin << " rst=" << stats.rst
+                   << " overlapping_payload_bytes=" << stats.overlap_bytes << "\\n";
+            if (stats.has_timestamp)
+                report << "  first_timestamp_ms=" << stats.first_timestamp_ms
+                       << " last_timestamp_ms=" << stats.last_timestamp_ms << "\\n";
+            report << "  observed_payload_sequence_ranges=" << stats.sequence_ranges.size() << "\\n";
+        }
+    } else {
+        std::cerr << "Could not create diagnostic report: " << report_path << "\\n";
+        result = 1;
+    }
+
+    std::cout << "PCAP analysis complete: " << file_name << "\\n"
+              << "Diagnostic report: " << report_path << "\\n"
               << "Link type: " << link_type << '\n'
               << "Frames read: " << captured_frames << '\n'
               << "TCP segments parsed: " << parsed_tcp_segments << '\n'
