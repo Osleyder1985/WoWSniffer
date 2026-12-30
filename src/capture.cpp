@@ -215,21 +215,33 @@ struct DirectionCaptureStats {
     std::uint64_t first_timestamp_ms{};
     std::uint64_t last_timestamp_ms{};
     bool has_timestamp{};
-    std::vector<std::pair<std::uint64_t, std::uint64_t>> sequence_ranges;
+    bool has_sequence_anchor{};
+    std::uint32_t sequence_anchor{};
+    // Signed offsets from the first observed payload sequence number. TCP
+    // serial arithmetic keeps these ranges ordered across 32-bit wraparound,
+    // provided a capture direction spans less than 2^31 sequence bytes.
+    std::vector<std::pair<std::int64_t, std::int64_t>> sequence_ranges;
 };
 
 std::uint64_t add_sequence_range(DirectionCaptureStats& stats,
-                                 std::uint64_t begin, std::uint64_t end) {
-    if (begin >= end) return 0;
+                                 std::uint32_t sequence, std::size_t length) {
+    if (length == 0) return 0;
+    if (!stats.has_sequence_anchor) {
+        stats.has_sequence_anchor = true;
+        stats.sequence_anchor = sequence;
+    }
+    const auto begin = static_cast<std::int64_t>(
+        static_cast<std::int32_t>(sequence - stats.sequence_anchor));
+    const auto end = begin + static_cast<std::int64_t>(length);
     std::uint64_t overlap = 0;
     for (const auto& range : stats.sequence_ranges) {
         const auto left = std::max(begin, range.first);
         const auto right = std::min(end, range.second);
-        if (right > left) overlap += right - left;
+        if (right > left) overlap += static_cast<std::uint64_t>(right - left);
     }
     stats.overlap_bytes += overlap;
-    std::pair<std::uint64_t, std::uint64_t> merged{begin, end};
-    std::vector<std::pair<std::uint64_t, std::uint64_t>> next;
+    std::pair<std::int64_t, std::int64_t> merged{begin, end};
+    std::vector<std::pair<std::int64_t, std::int64_t>> next;
     next.reserve(stats.sequence_ranges.size() + 1);
     bool inserted = false;
     for (const auto& range : stats.sequence_ranges) {
@@ -317,11 +329,9 @@ int analyze_pcap_file(std::string_view input_path) {
         }
         direction.last_timestamp_ms = timestamp_ms;
         if (!segment.payload.empty()) {
-            const std::uint64_t sequence_begin =
-                static_cast<std::uint64_t>(segment.sequence) +
-                (((segment.flags & 0x02U) != 0) ? 1U : 0U);
-            add_sequence_range(direction, sequence_begin,
-                               sequence_begin + segment.payload.size());
+            const std::uint32_t sequence_begin =
+                segment.sequence + (((segment.flags & 0x02U) != 0) ? 1U : 0U);
+            add_sequence_range(direction, sequence_begin, segment.payload.size());
         }
         const auto chunks = tracker.push(segment, timestamp_ms);
         for (const auto& chunk : chunks) {
@@ -361,11 +371,30 @@ int analyze_pcap_file(std::string_view input_path) {
                    << " payload_bytes=" << stats.payload_bytes
                    << " syn=" << stats.syn << " ack=" << stats.ack
                    << " fin=" << stats.fin << " rst=" << stats.rst
-                   << " overlapping_payload_bytes=" << stats.overlap_bytes << "\n";
+                   << " retransmitted_or_overlapping_payload_bytes=" << stats.overlap_bytes << "\n";
             if (stats.has_timestamp)
                 report << "  first_timestamp_ms=" << stats.first_timestamp_ms
                        << " last_timestamp_ms=" << stats.last_timestamp_ms << "\n";
             report << "  observed_payload_sequence_ranges=" << stats.sequence_ranges.size() << "\n";
+            std::uint64_t observed_gap_bytes = 0;
+            std::size_t observed_gap_count = 0;
+            for (std::size_t i = 1; i < stats.sequence_ranges.size(); ++i) {
+                const auto gap_begin = stats.sequence_ranges[i - 1].second;
+                const auto gap_end = stats.sequence_ranges[i].first;
+                if (gap_end > gap_begin) {
+                    observed_gap_bytes += static_cast<std::uint64_t>(gap_end - gap_begin);
+                    ++observed_gap_count;
+                }
+            }
+            report << "  unresolved_observed_gaps_at_eof=" << observed_gap_count
+                   << " missing_sequence_bytes=" << observed_gap_bytes << "\n";
+            for (std::size_t i = 1; i < stats.sequence_ranges.size(); ++i) {
+                const auto gap_begin = stats.sequence_ranges[i - 1].second;
+                const auto gap_end = stats.sequence_ranges[i].first;
+                if (gap_end > gap_begin)
+                    report << "    gap_offset=[" << gap_begin << "," << gap_end
+                           << ") missing_bytes=" << (gap_end - gap_begin) << "\n";
+            }
         }
     } else {
         std::cerr << "Could not create diagnostic report: " << report_path << "\n";
