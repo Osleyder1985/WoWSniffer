@@ -341,39 +341,39 @@ int analyze_pcap_file(std::string_view input_path) {
     const std::string report_path = file_name + ".analysis.txt";
     std::ofstream report(report_path, std::ios::out | std::ios::trunc);
     if (report) {
-        report << "WoWSniffer PCAP diagnostic report\\n"
-               << "Input: " << file_name << "\\n"
-               << "Scope: IPv4/TCP only; this report does not decode WoW opcodes.\\n"
+        report << "WoWSniffer PCAP diagnostic report\n"
+               << "Input: " << file_name << "\n"
+               << "Scope: IPv4/TCP only; this report does not decode WoW opcodes.\n"
                << "Sequence overlap is an estimate from observed payload sequence ranges; "
-                  "32-bit TCP sequence wrap is not normalized.\\n\\n"
-               << "Frames: " << captured_frames << "\\n"
-               << "Parsed TCP segments: " << parsed_tcp_segments << "\\n"
-               << "Reassembled chunks: " << emitted_stream_chunks << "\\n"
-               << "Reassembled bytes: " << reconstructed_bytes << "\\n"
-               << "TCP tracker active connections at EOF: " << tracker_stats.connections << "\\n"
+                  "32-bit TCP sequence wrap is not normalized.\n\n"
+               << "Frames: " << captured_frames << "\n"
+               << "Parsed TCP segments: " << parsed_tcp_segments << "\n"
+               << "Reassembled chunks: " << emitted_stream_chunks << "\n"
+               << "Reassembled bytes: " << reconstructed_bytes << "\n"
+               << "TCP tracker active connections at EOF: " << tracker_stats.connections << "\n"
                << "TrinityCore reference V2 marker matches (directions): "
-               << preface_stats.matched_directions << "\\n"
-               << "Bytes after matched reference markers: " << post_preface_bytes << "\\n\\n"
-               << "DIRECTIONAL FLOWS\\n";
+               << preface_stats.matched_directions << "\n"
+               << "Bytes after matched reference markers: " << post_preface_bytes << "\n\n"
+               << "DIRECTIONAL FLOWS\n";
         for (const auto& [flow, stats] : direction_stats) {
-            report << flow << "\\n"
+            report << flow << "\n"
                    << "  segments=" << stats.segments
                    << " payload_bytes=" << stats.payload_bytes
                    << " syn=" << stats.syn << " ack=" << stats.ack
                    << " fin=" << stats.fin << " rst=" << stats.rst
-                   << " overlapping_payload_bytes=" << stats.overlap_bytes << "\\n";
+                   << " overlapping_payload_bytes=" << stats.overlap_bytes << "\n";
             if (stats.has_timestamp)
                 report << "  first_timestamp_ms=" << stats.first_timestamp_ms
-                       << " last_timestamp_ms=" << stats.last_timestamp_ms << "\\n";
-            report << "  observed_payload_sequence_ranges=" << stats.sequence_ranges.size() << "\\n";
+                       << " last_timestamp_ms=" << stats.last_timestamp_ms << "\n";
+            report << "  observed_payload_sequence_ranges=" << stats.sequence_ranges.size() << "\n";
         }
     } else {
-        std::cerr << "Could not create diagnostic report: " << report_path << "\\n";
+        std::cerr << "Could not create diagnostic report: " << report_path << "\n";
         result = 1;
     }
 
-    std::cout << "PCAP analysis complete: " << file_name << "\\n"
-              << "Diagnostic report: " << report_path << "\\n"
+    std::cout << "PCAP analysis complete: " << file_name << "\n"
+              << "Diagnostic report: " << report_path << "\n"
               << "Link type: " << link_type << '\n'
               << "Frames read: " << captured_frames << '\n'
               << "TCP segments parsed: " << parsed_tcp_segments << '\n'
