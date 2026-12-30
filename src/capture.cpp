@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <chrono>
 #include <mutex>
+#include <deque>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <windows.h>
@@ -329,6 +330,31 @@ int capture_to_pcap(std::string_view interface_name,
     TcpConnectionTracker tracker;
     RetailConnectionPrefaceTracker preface_tracker;
     std::vector<DetectedWowConnection> watched_connections;
+    struct CachedTcpPacket {
+        pcap_pkthdr header{};
+        std::vector<std::uint8_t> bytes;
+        std::string source_ip;
+        std::string destination_ip;
+        std::uint16_t source_port{};
+        std::uint16_t destination_port{};
+    };
+    std::deque<CachedTcpPacket> pre_roll;
+    std::size_t pre_roll_bytes = 0;
+    constexpr std::size_t max_pre_roll_bytes = 8U * 1024U * 1024U;
+    constexpr std::size_t max_pre_roll_packets = 4096;
+    const auto matches_watched_connection = [&](const CachedTcpPacket& packet) {
+        return std::any_of(watched_connections.begin(), watched_connections.end(),
+            [&](const auto& item) {
+                return (packet.source_ip == item.local_address &&
+                        packet.destination_ip == item.remote_address &&
+                        packet.source_port == item.local_port &&
+                        packet.destination_port == item.remote_port) ||
+                       (packet.source_ip == item.remote_address &&
+                        packet.destination_ip == item.local_address &&
+                        packet.source_port == item.remote_port &&
+                        packet.destination_port == item.local_port);
+            });
+    };
     auto next_connection_refresh = std::chrono::steady_clock::now();
     while (!stop_requested && (external_stop == nullptr || !external_stop->load())) {
         if (owner_process_id != 0 && std::chrono::steady_clock::now() >= next_connection_refresh) {
@@ -346,6 +372,19 @@ int capture_to_pcap(std::string_view interface_name,
                               << ":" << candidate.remote_port << "\n";
                 }
             }
+            // A TCP connection may become visible in the Windows process table
+            // only after its SYN has already crossed the interface. Replay the
+            // bounded pre-roll so the PCAP retains the beginning of that flow.
+            for (auto it = pre_roll.begin(); it != pre_roll.end();) {
+                if (matches_watched_connection(*it)) {
+                    pcap_dump(reinterpret_cast<u_char*>(dumper), &it->header, it->bytes.data());
+                    ++captured_frames;
+                    pre_roll_bytes -= it->bytes.size();
+                    it = pre_roll.erase(it);
+                } else {
+                    ++it;
+                }
+            }
             next_connection_refresh = std::chrono::steady_clock::now() + std::chrono::milliseconds(100);
         }
         pcap_pkthdr* packet_header = nullptr;
@@ -359,16 +398,29 @@ int capture_to_pcap(std::string_view interface_name,
                 static_cast<std::size_t>(packet_header->caplen));
             if (parse_tcp_segment(link_type, frame, segment)) {
                 ++parsed_tcp_segments;
+                std::string source_ip;
+                std::string destination_ip;
                 if (owner_process_id != 0) {
-                    const auto source_ip = ipv4_string(htonl(segment.source_ipv4));
-                    const auto destination_ip = ipv4_string(htonl(segment.destination_ipv4));
-                    belongs_to_wow = std::any_of(watched_connections.begin(), watched_connections.end(),
-                        [&](const auto& item) {
-                            return (source_ip == item.local_address && destination_ip == item.remote_address &&
-                                    segment.source_port == item.local_port && segment.destination_port == item.remote_port) ||
-                                   (source_ip == item.remote_address && destination_ip == item.local_address &&
-                                    segment.source_port == item.remote_port && segment.destination_port == item.local_port);
-                        });
+                    source_ip = ipv4_string(htonl(segment.source_ipv4));
+                    destination_ip = ipv4_string(htonl(segment.destination_ipv4));
+                    CachedTcpPacket candidate;
+                    candidate.source_ip = source_ip;
+                    candidate.destination_ip = destination_ip;
+                    candidate.source_port = segment.source_port;
+                    candidate.destination_port = segment.destination_port;
+                    belongs_to_wow = matches_watched_connection(candidate);
+                    if (!belongs_to_wow) {
+                        candidate.header = *packet_header;
+                        candidate.bytes.assign(frame.begin(), frame.end());
+                        pre_roll_bytes += candidate.bytes.size();
+                        pre_roll.push_back(std::move(candidate));
+                        while (!pre_roll.empty() &&
+                               (pre_roll.size() > max_pre_roll_packets ||
+                                pre_roll_bytes > max_pre_roll_bytes)) {
+                            pre_roll_bytes -= pre_roll.front().bytes.size();
+                            pre_roll.pop_front();
+                        }
+                    }
                 }
                 if (belongs_to_wow) {
                     pcap_dump(reinterpret_cast<u_char*>(dumper), packet_header, packet_data);
