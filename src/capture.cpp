@@ -54,20 +54,19 @@ bool is_supported_file_version(const std::wstring& path) {
     const auto count = translation_size / sizeof(Translation);
     for (UINT i = 0; i < count; ++i) {
         wchar_t key[96]{};
-        std::swprintf(key, sizeof(key) / sizeof(key[0]), L"\\StringFileInfo\\%04x%04x\\FileVersion",
-                      translations[i].language, translations[i].code_page);
-        wchar_t* value = nullptr;
-        UINT value_length = 0;
-        if (!VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&value), &value_length) ||
-            value == nullptr || value_length == 0) {
-            std::swprintf(key, sizeof(key) / sizeof(key[0]), L"\\StringFileInfo\\%04x%04x\\ProductVersion",
-                          translations[i].language, translations[i].code_page);
+        const auto matches_version = [&](const wchar_t* field) {
+            std::swprintf(key, sizeof(key) / sizeof(key[0]),
+                          L"\\StringFileInfo\\%04x%04x\\%ls",
+                          translations[i].language, translations[i].code_page, field);
+            wchar_t* value = nullptr;
+            UINT value_length = 0;
             if (!VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&value), &value_length) ||
-                value == nullptr || value_length == 0) continue;
-        }
-        unsigned major = 0, minor = 0, patch = 0, build = 0;
-        if (swscanf_s(value, L"%u.%u.%u.%u", &major, &minor, &patch, &build) == 4 &&
-            major == 12 && minor == 1 && patch == 7 && build == 71586)
+                value == nullptr || value_length == 0) return false;
+            unsigned major = 0, minor = 0, patch = 0, build = 0;
+            return swscanf_s(value, L"%u.%u.%u.%u", &major, &minor, &patch, &build) == 4 &&
+                   major == 12 && minor == 1 && patch == 7 && build == 71586;
+        };
+        if (matches_version(L"FileVersion") || matches_version(L"ProductVersion"))
             return true;
     }
     return false;
