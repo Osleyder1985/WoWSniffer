@@ -14,6 +14,7 @@
 #include <optional>
 #include <algorithm>
 #include <chrono>
+#include <mutex>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <windows.h>
@@ -27,6 +28,7 @@
 
 namespace {
 volatile std::sig_atomic_t stop_requested = 0;
+std::once_flag signal_handler_once;
 
 void handle_interrupt(int) {
     stop_requested = 1;
@@ -318,8 +320,7 @@ int capture_to_pcap(std::string_view interface_name,
               << "Output: " << file_name << "\n"
               << "Press Ctrl+C to stop.\n";
 
-    stop_requested = 0;
-    const auto previous_handler = std::signal(SIGINT, handle_interrupt);
+    std::call_once(signal_handler_once, [] { std::signal(SIGINT, handle_interrupt); });
     int result = 0;
     std::uint64_t captured_frames = 0;
     std::uint64_t parsed_tcp_segments = 0;
@@ -403,7 +404,6 @@ int capture_to_pcap(std::string_view interface_name,
         std::cerr << "Warning: could not flush all captured data to disk.\n";
         result = 1;
     }
-    std::signal(SIGINT, previous_handler);
     pcap_dump_close(dumper);
     pcap_close(handle);
     const auto tracker_stats = tracker.stats();
