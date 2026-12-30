@@ -26,7 +26,7 @@ int main() {
         return 1;
     }
 
-    std::cout << "\nComprobando la version del ejecutable y vigilando conexiones...\n"
+    std::cout << "\nComprobando la version del ejecutable y vigilando conexionesundefined\n"
               << "Solo se acepta _retail_\\Wow.exe con version 12.1.7.71586.\n"
               << "Abre WoW Retail si todavia no esta abierto.\n"
               << "Pulsa ENTER para detener el sniffer.\n\n";
@@ -52,7 +52,7 @@ int main() {
                     stop_workers();
                     active_pid.reset();
                 }
-                std::cout << "Esperando WoW Retail 12.1.7.71586...\\r" << std::flush;
+                std::cout << "Esperando WoW Retail 12.1.7.71586undefined\\r" << std::flush;
                 std::this_thread::sleep_for(std::chrono::milliseconds(500));
                 continue;
             }
@@ -68,7 +68,7 @@ int main() {
                 }
 
                 std::cout << "\\nCliente Retail verificado (PID " << *pid << ").\\n"
-                          << "Preparando captura anticipada antes de que se establezcan conexiones...\\n";
+                          << "Preparando captura anticipada antes de que se establezcan conexionesundefined\\n";
 
                 std::size_t interface_index = 0;
                 for (const auto& [interface_name, description] : interfaces) {
