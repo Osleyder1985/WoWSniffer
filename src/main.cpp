@@ -10,11 +10,14 @@
 #include <utility>
 #include <vector>
 
-int main() {
+int main(int argc, char** argv) {
 #ifndef WOWSNIFFER_WITH_NPCAP
     std::cout << "WoWSniffer requiere la compilacion con Npcap.\n";
     return 1;
 #else
+    if (argc == 3 && std::string(argv[1]) == "--analyze")
+        return wowsniffer::analyze_pcap_file(argv[2]);
+
     constexpr unsigned long target_build = 71586;
     const auto* profile = wowsniffer::find_client_build_profile(target_build);
     std::cout << "==============================================\n"
