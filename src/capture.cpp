@@ -265,11 +265,11 @@ int analyze_pcap_file(std::string_view input_path) {
               << "Tracked connections: " << tracker_stats.connections << '\n'
               << "Reassembled chunks: " << emitted_stream_chunks << '\n'
               << "Reassembled bytes: " << reconstructed_bytes << '\n'
-              << "Retail V2 prefaces matched (directions): "
+              << "TrinityCore reference V2 markers matched (directions): "
               << preface_stats.matched_directions << '\n'
-              << "Non-matching prefaces (directions): "
+              << "Non-matching reference markers (directions): "
               << preface_stats.rejected_directions << '\n'
-              << "Streams with unknown initiator direction: "
+              << "Streams with unknown TCP initiator direction: "
               << preface_stats.unknown_directions << '\n'
               << "Bytes after matched prefaces: " << post_preface_bytes << '\n';
     return result;
@@ -488,9 +488,9 @@ int capture_to_pcap(std::string_view interface_name,
               << "Evicted connections: " << tracker_stats.evicted_connections << '\n'
               << "Closed connections: " << tracker_stats.closed_connections << '\n'
               << "Reset connections: " << tracker_stats.reset_connections << '\n'
-              << "Retail V2 prefaces matched (directions): " << preface_stats.matched_directions << '\n'
-              << "Non-matching prefaces (directions): " << preface_stats.rejected_directions << '\n'
-              << "Streams with unknown initiator direction: " << preface_stats.unknown_directions << '\n'
+              << "TrinityCore reference V2 markers matched (directions): " << preface_stats.matched_directions << '\n'
+              << "Non-matching reference markers (directions): " << preface_stats.rejected_directions << '\n'
+              << "Streams with unknown TCP initiator direction: " << preface_stats.unknown_directions << '\n'
               << "Bytes after matched prefaces: " << post_preface_bytes << '\n';
     return result;
 }
