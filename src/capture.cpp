@@ -379,6 +379,25 @@ int capture_to_pcap(std::string_view interface_name,
                 if (matches_watched_connection(*it)) {
                     pcap_dump(reinterpret_cast<u_char*>(dumper), &it->header, it->bytes.data());
                     ++captured_frames;
+
+                    // Replay the cached segment into the TCP stream tracker too;
+                    // otherwise the PCAP would contain the SYN while the live
+                    // reassembler would still begin in the middle of the flow.
+                    TcpSegment cached_segment;
+                    if (parse_tcp_segment(link_type, it->bytes, cached_segment)) {
+                        const auto cached_timestamp_ms =
+                            static_cast<std::uint64_t>(it->header.ts.tv_sec) * 1000U +
+                            static_cast<std::uint64_t>(it->header.ts.tv_usec) / 1000U;
+                        const auto cached_chunks = tracker.push(cached_segment, cached_timestamp_ms);
+                        for (const auto& chunk : cached_chunks) {
+                            ++emitted_stream_chunks;
+                            reconstructed_bytes += chunk.payload.size();
+                            const auto protocol_chunk = preface_tracker.push(chunk);
+                            if (protocol_chunk &&
+                                protocol_chunk->status == RetailStreamStatus::preface_matched)
+                                post_preface_bytes += protocol_chunk->payload.size();
+                        }
+                    }
                     pre_roll_bytes -= it->bytes.size();
                     it = pre_roll.erase(it);
                 } else {
