@@ -1,3 +1,4 @@
+#include <optional>
 #include "wowsniffer/client_build.hpp"
 #include "wowsniffer/capture.hpp"
 #include <algorithm>
@@ -35,48 +36,50 @@ int main() {
     std::thread coordinator([&] {
         std::vector<std::string> active_interfaces;
         std::vector<std::thread> capture_workers;
+        std::optional<unsigned long> active_pid;
+
         while (!stop.load()) {
             const auto pid = wowsniffer::detect_wow_retail_process();
             if (!pid) {
-                std::cout << "Esperando WoW Retail 12.1.7.71586...\r" << std::flush;
-                std::this_thread::sleep_for(std::chrono::milliseconds(750));
+                std::cout << "Esperando WoW Retail 12.1.7.71586...\\r" << std::flush;
+                active_pid.reset();
+                std::this_thread::sleep_for(std::chrono::milliseconds(500));
                 continue;
             }
 
-            const auto connections = wowsniffer::detect_wow_retail_connections(*pid);
-            if (connections.empty()) {
-                std::cout << "Cliente correcto detectado; esperando conexiones TCP...\r" << std::flush;
-                std::this_thread::sleep_for(std::chrono::milliseconds(300));
-                continue;
-            }
+            if (!active_pid || *active_pid != *pid) {
+                active_pid = pid;
+                active_interfaces.clear();
+                const auto interfaces = wowsniffer::capture_interfaces();
+                if (interfaces.empty()) {
+                    std::cerr << "\\nNo se encontraron interfaces de captura Npcap.\\n";
+                    ++capture_errors;
+                }
 
-            for (const auto& connection : connections) {
-                if (connection.interface_name.empty() ||
-                    std::find(active_interfaces.begin(), active_interfaces.end(),
-                              connection.interface_name) != active_interfaces.end())
-                    continue;
+                std::cout << "\\nCliente Retail verificado (PID " << *pid << ").\\n"
+                          << "Preparando captura anticipada antes de que se establezcan conexiones...\\n";
 
-                active_interfaces.push_back(connection.interface_name);
-                const auto interface_index = active_interfaces.size();
-                const auto interface_label = connection.interface_description.empty()
-                    ? connection.interface_name : connection.interface_description;
-                std::string output = "WoWSniffer-Retail-12.1.7";
-                if (interface_index > 1)
-                    output += "-interface-" + std::to_string(interface_index);
-                output += ".pcap";
+                for (const auto& [interface_name, description] : interfaces) {
+                    if (interface_name.empty()) continue;
+                    active_interfaces.push_back(interface_name);
+                    const auto interface_index = active_interfaces.size();
+                    const auto interface_label = description.empty() ? interface_name : description;
+                    std::string output = "WoWSniffer-Retail-12.1.7";
+                    if (interface_index > 1)
+                        output += "-interface-" + std::to_string(interface_index);
+                    output += ".pcap";
 
-                std::cout << "\nCliente Retail verificado (PID " << *pid << ").\n"
-                          << "Iniciando captura en interfaz " << interface_index
-                          << ": " << interface_label << "\n"
-                          << "Conexiones TCP detectadas: " << connections.size() << "\n"
-                          << "Archivo: " << output << "\n";
+                    std::cout << "Vigilando interfaz " << interface_index << ": "
+                              << interface_label << "\\n"
+                              << "Archivo: " << output << "\\n";
 
-                capture_workers.emplace_back([&, interface_name = connection.interface_name,
-                                               output_name = std::move(output), process_id = *pid] {
-                    if (wowsniffer::capture_to_pcap(interface_name, output_name,
-                            "tcp", &stop, process_id) != 0)
-                        ++capture_errors;
-                });
+                    capture_workers.emplace_back([&, interface_name, output_name = std::move(output),
+                                                   process_id = *pid] {
+                        if (wowsniffer::capture_to_pcap(interface_name, output_name,
+                                "tcp", &stop, process_id) != 0)
+                            ++capture_errors;
+                    });
+                }
             }
 
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -85,7 +88,6 @@ int main() {
         for (auto& worker : capture_workers)
             if (worker.joinable()) worker.join();
     });
-
     std::string line;
     std::getline(std::cin, line);
     stop.store(true);
