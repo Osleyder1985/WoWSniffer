@@ -567,7 +567,7 @@ int extract_tcp_streams_from_pcap(std::string_view input_path) {
                 }
                 manifest << chunk.connection_id << '\t'
                          << (chunk.direction_is_initiator.has_value()
-                                ? (*chunk.direction_is_initiator ? "client-to-server" : "server-to-client")
+                                ? (*chunk.direction_is_initiator ? "initiator-to-peer" : "peer-to-initiator")
                                 : "unknown")
                          << '\t' << role << '\t' << source << '\t' << destination
                          << '\t' << relative << '\n';
