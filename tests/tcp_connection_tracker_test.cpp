@@ -77,6 +77,24 @@ int main() {
     CHECK(tracker.stats().connections == 0);
     CHECK(tracker.stats().closed_connections == 1);
 
+    // A one-sided FIN is a half-closed connection until the peer FIN arrives.
+    TcpConnectionTracker half_closed(1024, 8, 1000);
+    s.source_ipv4 = 0x0A000001U; s.destination_ipv4 = 0x0A000002U;
+    s.source_port = 50500; s.destination_port = 3724;
+    s.sequence = 4000; s.flags = 0x02; s.payload.clear();
+    CHECK(half_closed.push(s, 230).empty());
+    s.sequence = 4001; s.flags = 0x11; // FIN + ACK
+    CHECK(half_closed.push(s, 240).empty());
+    CHECK(half_closed.stats().connections == 1);
+    CHECK(half_closed.stats().half_closed_connections == 1);
+    std::swap(s.source_ipv4, s.destination_ipv4);
+    std::swap(s.source_port, s.destination_port);
+    s.sequence = 9000; s.flags = 0x11;
+    CHECK(half_closed.push(s, 250).empty());
+    CHECK(half_closed.stats().connections == 0);
+    CHECK(half_closed.stats().half_closed_connections == 0);
+    CHECK(half_closed.stats().closed_connections == 1);
+
     // Idle timeout removes abandoned flows.
     s.source_ipv4 = 0x0A000001U; s.destination_ipv4 = 0x0A000002U;
     s.source_port = 50001; s.destination_port = 3724;
