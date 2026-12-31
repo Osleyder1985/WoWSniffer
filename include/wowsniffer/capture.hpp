@@ -21,6 +21,7 @@ std::vector<DetectedWowConnection> detect_wow_retail_connections(unsigned long p
 std::vector<std::pair<std::string, std::string>> capture_interfaces();
 int list_capture_interfaces();
 int analyze_pcap_file(std::string_view input_path);
+int extract_tcp_streams_from_pcap(std::string_view input_path);
 int capture_to_pcap(std::string_view interface_name, std::string_view output_path,
                     std::string_view bpf_filter,
                     const std::atomic_bool* stop_requested = nullptr,
