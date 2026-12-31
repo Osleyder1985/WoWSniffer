@@ -526,7 +526,13 @@ int extract_tcp_streams_from_pcap(std::string_view input_path) {
             result = 1;
             break;
         }
-        if (status == 0) continue;
+        // pcap_open_offline() is a finite-file reader; it should not report
+        // live-capture timeouts. Treat a zero status as end-of-input rather
+        // than spinning forever if a backend/compatibility layer returns it.
+        if (status == 0) {
+            std::cerr << "Offline PCAP reader returned a timeout status; stopping at end of available input.\\n";
+            break;
+        }
 
         ++captured_frames;
         TcpSegment segment;
