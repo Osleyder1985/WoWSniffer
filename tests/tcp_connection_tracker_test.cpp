@@ -116,6 +116,28 @@ int main() {
     CHECK(out[0].connection_id != 0);
     CHECK(reused.stats().connections == 1);
 
+    // A complete three-way handshake records SYN-to-final-ACK latency.
+    TcpConnectionTracker handshake_tracker(1024, 8, 1000);
+    TcpSegment hs{};
+    hs.source_ipv4 = 0x0A000011U; hs.destination_ipv4 = 0x0A000012U;
+    hs.source_port = 54000; hs.destination_port = 3724;
+    hs.sequence = 100; hs.flags = 0x02; // Client SYN
+    CHECK(handshake_tracker.push(hs, 1000).empty());
+    std::swap(hs.source_ipv4, hs.destination_ipv4);
+    std::swap(hs.source_port, hs.destination_port);
+    hs.sequence = 900; hs.acknowledgment = 101; hs.flags = 0x12; // Server SYN-ACK
+    CHECK(handshake_tracker.push(hs, 1012).empty());
+    std::swap(hs.source_ipv4, hs.destination_ipv4);
+    std::swap(hs.source_port, hs.destination_port);
+    hs.sequence = 101; hs.acknowledgment = 901; hs.flags = 0x10; // Client ACK
+    CHECK(handshake_tracker.push(hs, 1037).empty());
+    CHECK(handshake_tracker.stats().completed_handshakes == 1);
+    CHECK(handshake_tracker.stats().handshake_duration_total_ms == 37);
+    CHECK(handshake_tracker.stats().handshake_duration_min_ms == 37);
+    CHECK(handshake_tracker.stats().handshake_duration_max_ms == 37);
+    CHECK(handshake_tracker.push(hs, 1040).empty());
+    CHECK(handshake_tracker.stats().completed_handshakes == 1); // Count once.
+
     // An RST for an unknown tuple must not allocate a tracked connection.
     TcpConnectionTracker unknown_reset;
     s.source_port = 53000; s.flags = 0x04; s.payload.clear();
