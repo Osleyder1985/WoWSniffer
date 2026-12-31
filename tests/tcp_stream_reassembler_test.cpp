@@ -66,6 +66,20 @@ int main() {
         CHECK(stream.pending_bytes() == 2);
         CHECK(stream.next_sequence() == 101);
     }
+    {
+        TcpStreamReassembler stream(200);
+        const std::array<std::uint8_t, 3> tail{'d','e','f'};
+        const std::array<std::uint8_t, 2> head{'a','b'};
+        const std::array<std::uint8_t, 1> gap{'c'};
+        CHECK(stream.push(203, tail).empty());
+        const auto prefix = stream.push(200, head);
+        CHECK(std::string(prefix.begin(), prefix.end()) == "ab");
+        CHECK(stream.pending_bytes() == 3);
+        const auto completed = stream.push(202, gap);
+        CHECK(std::string(completed.begin(), completed.end()) == "cdef");
+        CHECK(stream.pending_bytes() == 0);
+        CHECK(stream.next_sequence() == 206);
+    }
     return 0;
 }
 #undef CHECK
