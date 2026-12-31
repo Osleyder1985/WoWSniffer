@@ -390,6 +390,11 @@ int analyze_pcap_file(std::string_view input_path) {
                << "Reassembled chunks: " << emitted_stream_chunks << "\n"
                << "Reassembled bytes: " << reconstructed_bytes << "\n"
                << "TCP tracker active connections at EOF: " << tracker_stats.connections << "\n"
+               << "TCP connections expired by idle timeout: " << tracker_stats.expired_connections << "\n"
+               << "TCP connections evicted by capacity limit: " << tracker_stats.evicted_connections << "\n"
+               << "TCP connections closed with FIN in both directions: " << tracker_stats.closed_connections << "\n"
+               << "TCP connections reset (RST): " << tracker_stats.reset_connections << "\n"
+               << "TCP connections half-closed at EOF: " << tracker_stats.half_closed_connections << "\n"
                << "Completed TCP handshakes: " << tracker_stats.completed_handshakes << "\n"
                << "TCP handshake duration total/min/max (ms): " << tracker_stats.handshake_duration_total_ms
                << "/" << tracker_stats.handshake_duration_min_ms << "/" << tracker_stats.handshake_duration_max_ms << "\n"
