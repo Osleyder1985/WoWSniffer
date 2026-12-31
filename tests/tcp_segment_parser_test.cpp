@@ -16,11 +16,11 @@ bool check(bool value, const char* expr, int line) {
 int main() {
     using namespace wowsniffer;
     // Ethernet + IPv4 + TCP + three payload bytes.
-    std::vector<std::uint8_t> packet(14 + 20 + 20 + 3, 0);
+    std::vector<std::uint8_t> packet(14 + 20 + 24 + 3, 0);
     packet[12] = 0x08; packet[13] = 0x00;
     const std::size_t ip = 14, tcp = 34;
     packet[ip] = 0x45;
-    packet[ip + 2] = 0; packet[ip + 3] = 43;
+    packet[ip + 2] = 0; packet[ip + 3] = 47;
     packet[ip + 6] = 0x40; // Don't fragment; offset zero.
     packet[ip + 9] = 6;
     packet[ip + 12] = 192; packet[ip + 13] = 168; packet[ip + 14] = 1; packet[ip + 15] = 10;
@@ -28,9 +28,11 @@ int main() {
     packet[tcp] = 0x1F; packet[tcp + 1] = 0x90; // 8080
     packet[tcp + 2] = 0x01; packet[tcp + 3] = 0xBB; // 443
     packet[tcp + 4] = 0x12; packet[tcp + 5] = 0x34; packet[tcp + 6] = 0x56; packet[tcp + 7] = 0x78;
-    packet[tcp + 12] = 0x50;
+    packet[tcp + 12] = 0x60;
     packet[tcp + 13] = 0x18; // PSH + ACK
-    packet[tcp + 20] = 'w'; packet[tcp + 21] = 'o'; packet[tcp + 22] = 'w';
+    packet[tcp + 20] = 3; packet[tcp + 21] = 3; packet[tcp + 22] = 7; // Window scale 7
+    packet[tcp + 23] = 0; // End options
+    packet[tcp + 24] = 'w'; packet[tcp + 25] = 'o'; packet[tcp + 26] = 'w';
 
     TcpSegment segment;
     CHECK(parse_tcp_segment(1, packet, segment));
@@ -39,7 +41,8 @@ int main() {
     CHECK(segment.sequence == 0x12345678U);
     CHECK(segment.acknowledgment == 0U);
     CHECK(segment.advertised_window == 0U);
-    CHECK(!segment.has_window_scale);
+    CHECK(segment.has_window_scale);
+    CHECK(segment.window_scale == 7);
     CHECK(segment.flags == 0x18);
     CHECK(segment.payload.size() == 3);
     CHECK(segment.payload[0] == 'w' && segment.payload[2] == 'w');
