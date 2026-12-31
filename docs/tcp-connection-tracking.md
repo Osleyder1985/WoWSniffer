@@ -14,7 +14,10 @@ The tracker accepts capture timestamps in milliseconds and expires idle flows
 4096), evicting the least recently active flow when the cap is reached. RST
 removes a known flow immediately; FIN marks a half-closed direction, and the
 flow is removed after FIN is observed in both directions. Statistics expose
-expired, evicted, normally closed, and reset connections.
+expired, evicted, normally closed, reset, and currently half-closed
+connections. The half-closed count is a snapshot of active flows for which
+exactly one direction has sent FIN; it returns to zero when the peer FIN
+arrives or the flow is otherwise removed.
 
 This lifecycle is intentionally conservative: a one-sided FIN remains tracked
 until the peer closes or the idle timeout expires. The tracker currently
