@@ -3,6 +3,7 @@
 #include "wowsniffer/capture.hpp"
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <chrono>
 #include <iostream>
 #include <string>
