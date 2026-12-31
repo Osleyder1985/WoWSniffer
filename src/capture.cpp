@@ -552,6 +552,7 @@ int capture_to_pcap(std::string_view interface_name,
     while (!stop_requested && (external_stop == nullptr || !external_stop->load())) {
         if (owner_process_id != 0 && std::chrono::steady_clock::now() >= next_connection_refresh) {
             const auto current = detect_wow_retail_connections(owner_process_id);
+            std::vector<DetectedWowConnection> refreshed_connections;
             for (const auto& candidate : current) {
                 if (candidate.interface_name != device_name) continue;
                 const bool known = std::any_of(watched_connections.begin(), watched_connections.end(),
@@ -559,12 +560,16 @@ int capture_to_pcap(std::string_view interface_name,
                         item.remote_address == candidate.remote_address &&
                         item.local_port == candidate.local_port && item.remote_port == candidate.remote_port; });
                 if (!known) {
-                    watched_connections.push_back(candidate);
                     std::cout << "Nueva conexion WoW: " << candidate.local_address << ":"
                               << candidate.local_port << " <-> " << candidate.remote_address
                               << ":" << candidate.remote_port << "\n";
                 }
+                refreshed_connections.push_back(candidate);
             }
+            // The process-owned TCP table is authoritative for currently active
+            // sockets. Drop stale tuples so a later local-port reuse cannot make
+            // unrelated traffic match an old watched connection.
+            watched_connections = std::move(refreshed_connections);
             // A TCP connection may become visible in the Windows process table
             // only after its SYN has already crossed the interface. Replay the
             // bounded pre-roll so the PCAP retains the beginning of that flow.
