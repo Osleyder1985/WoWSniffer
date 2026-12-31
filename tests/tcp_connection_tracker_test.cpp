@@ -125,7 +125,9 @@ int main() {
     CHECK(handshake_tracker.push(hs, 1000).empty());
     std::swap(hs.source_ipv4, hs.destination_ipv4);
     std::swap(hs.source_port, hs.destination_port);
-    hs.sequence = 900; hs.acknowledgment = 101; hs.flags = 0x12; // Server SYN-ACK
+    hs.sequence = 900; hs.acknowledgment = 999; hs.flags = 0x12; // Invalid SYN-ACK must not advance handshake.
+    CHECK(handshake_tracker.push(hs, 1008).empty());
+    hs.acknowledgment = 101;
     CHECK(handshake_tracker.push(hs, 1012).empty());
     std::swap(hs.source_ipv4, hs.destination_ipv4);
     std::swap(hs.source_port, hs.destination_port);
