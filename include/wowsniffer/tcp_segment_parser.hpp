@@ -12,6 +12,10 @@ struct TcpSegment {
     std::uint16_t source_port{};
     std::uint16_t destination_port{};
     std::uint32_t sequence{};
+    std::uint32_t acknowledgment{};
+    std::uint16_t advertised_window{};
+    std::uint8_t window_scale{};
+    bool has_window_scale{};
     std::uint8_t flags{};
     std::vector<std::uint8_t> payload;
 };
