@@ -183,6 +183,11 @@ TcpConnectionTrackerStats TcpConnectionTracker::stats() const noexcept {
     result.expired_connections = expired_connections_;
     result.evicted_connections = evicted_connections_;
     result.closed_connections = closed_connections_;
+    for (const auto& [key, connection] : connections_) {
+        (void)key;
+        if (connection.first_to_second.fin_seen != connection.second_to_first.fin_seen)
+            ++result.half_closed_connections;
+    }
     result.reset_connections = reset_connections_;
     result.completed_handshakes = completed_handshakes_;
     result.handshake_duration_total_ms = handshake_duration_total_ms_;
