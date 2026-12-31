@@ -1,6 +1,6 @@
 # Retail 12.1.7.71586 support research
 
-Research date: 2026-12-29
+Research date: 2026-12-31
 
 ## Product scope
 
@@ -66,3 +66,46 @@ The generic TCP capture, reassembly and frame-assembler components do not yet pe
 WowPacketParser is GPLv3. WoWSniffer's license choice is still pending. This project records version mappings and references but does not copy WowPacketParser implementation code or its opcode table wholesale. Review licensing before incorporating third-party implementation or data beyond factual build mappings.
 
 Source: https://github.com/TrinityCore/WowPacketParser/blob/master/COPYING
+
+
+## Cross-check against the exact-build TrinityCore branch (2026-12-31)
+
+A fresh source inspection was performed against the current public TrinityCore master snapshot (commit `535d5bac12dbed762b6d600932492b3072443713`). The TrinityCore repository identifies master as Retail build `12.1.7.71586`; its WorldSocket implementation and opcode enum were inspected directly.
+
+### Opcode dictionary cross-check
+
+The current WowPacketParser source defines build `71586` and `Opcodes.GetOpcodeDefiningBuild()` explicitly maps it to `V12_1_7_71138`. The current TrinityCore `src/server/game/Server/Protocol/Opcodes.h` enum was compared programmatically with WPP's `V12_1_7_71138/Opcodes.cs` dictionary:
+
+- WPP entries: **2,467**
+- TrinityCore enum entries: **2,467**
+- Matching names: **2,467**
+- Numeric-value mismatches: **0**
+- Entries present on only one side: **0**
+
+This is strong evidence that the 71138 WPP opcode baseline matches the current 71586 TrinityCore opcode enum. It validates opcode names and numeric identifiers only; it does not validate every packet payload structure or the official Blizzard production service.
+
+### Transport details visible in TrinityCore's current WorldSocket
+
+The current reference implementation provides these concrete details:
+
+- Before normal world-packet processing, the socket exchanges direction-specific clear-text V2 connection initializers. The client-to-server marker is `WORLD OF WARCRAFT CONNECTION - CLIENT TO SERVER - V2\\n`; the server-to-client marker is `WORLD OF WARCRAFT CONNECTION - SERVER TO CLIENT - V2\\n`.
+- The packed base packet header is 16 bytes: a 32-bit size followed by a 12-byte authentication tag. The incoming header extends it by a 32-bit encrypted opcode, so the initial incoming header read is 20 bytes.
+- After header validation, the implementation decrypts/authenticates the packet body and only then interprets the 32-bit opcode. Therefore the encrypted opcode is part of the protected body, not a readable opcode field in a passive encrypted capture.
+- The reference switches to packet cryptography only after the client sends `CMSG_ENTER_ENCRYPTED_MODE_ACK`. The cryptographic class keeps separate client and server counters and direction-specific nonce magic values.
+- The server compresses sufficiently large outgoing packets (threshold `0x400`) before encryption, using a compressed-packet wrapper containing uncompressed size and Adler checksums.
+- The normal authentication path derives a session key from account-side secret material and challenges, then derives the 32-byte packet-encryption key. The continued-session path retrieves an existing server-side session key. The two visible challenges in a PCAP are not enough to recreate the secret session key.
+
+These observations are taken from TrinityCore's current `WorldSocket.cpp`, `WorldSocket.h`, `WorldPacketCrypt.cpp`, and `Opcodes.h`. They are reference-server implementation facts, not independent proof that Blizzard's production endpoints use every detail unchanged. The project must retain this distinction until validated with authorized, build-matched Retail traffic or another authoritative specification.
+
+### Immediate engineering consequence
+
+We can now treat the WPP 71138 opcode map as a verified name/value baseline for the 71586 target and focus protocol work on the remaining unknowns: prove the production initializer/framing against a real capture, identify how the session key can be supplied through a legitimate authorized source, validate directional authenticated decryption and compression on known test vectors, and then pass decoded opcode/payload records into the PKT writer. Do not attempt to infer or brute-force account/session secrets from a passive capture.
+
+References:
+- https://github.com/TrinityCore/TrinityCore/tree/master/src/server/game/Server
+- https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Server/WorldSocket.cpp
+- https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Server/WorldSocket.h
+- https://github.com/TrinityCore/TrinityCore/blob/master/src/common/Cryptography/Authentication/WorldPacketCrypt.cpp
+- https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Server/Protocol/Opcodes.h
+- https://github.com/TrinityCore/WowPacketParser/blob/master/WowPacketParser/Enums/Version/Opcodes.cs
+- https://github.com/TrinityCore/WowPacketParser/blob/master/WowPacketParser/Enums/Version/V12_1_7_71138/Opcodes.cs
