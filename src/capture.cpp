@@ -401,13 +401,17 @@ int analyze_pcap_file(std::string_view input_path) {
                    << " fin=" << stats.fin << " rst=" << stats.rst
                    << " retransmitted_or_overlapping_payload_bytes=" << stats.overlap_bytes
                    << " ack_advance_bytes=" << stats.ack_advancement_bytes
-                   << " duplicate_acks=" << stats.duplicate_ack_count << "\n";
+                   << " repeated_ack_only_segments=" << stats.duplicate_ack_count << "\n";
             if (stats.has_ack)
                 report << "  latest_advertised_window_raw=" << stats.latest_advertised_window
                        << " window_scale=" << (stats.has_window_scale
                             ? std::to_string(stats.window_scale) : std::string("unknown"))
-                       << " window_scale_applied="
-                       << (stats.has_window_scale ? "yes" : "no") << "\n";
+                       << " estimated_window_bytes="
+                       << (stats.has_window_scale
+                            ? (static_cast<std::uint32_t>(stats.latest_advertised_window)
+                               << stats.window_scale)
+                            : static_cast<std::uint32_t>(stats.latest_advertised_window))
+                       << "\n";
             if (stats.has_timestamp)
                 report << "  first_timestamp_ms=" << stats.first_timestamp_ms
                        << " last_timestamp_ms=" << stats.last_timestamp_ms << "\n";
