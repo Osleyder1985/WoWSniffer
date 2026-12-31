@@ -38,7 +38,7 @@ The Windows x64 Npcap executable detects `_retail_\\Wow.exe` and accepts only fi
 1. Install the Npcap runtime (the packet-capture driver).
 2. Download `WoWSniffer.exe` from the repository's [Releases](https://github.com/Osleyder1985/WoWSniffer/releases) page.
 3. Double-click `WoWSniffer.exe`.
-4. The program waits for the exact Retail build, then starts capturing automatically. Press ENTER to stop and close the PCAP files.
+4. The program waits for the exact Retail build, then starts capturing automatically. Press ENTER to stop and close the PCAP files. If the game is closed and reopened while WoWSniffer remains running, each new game session is written to a separate `-session-N` PCAP filename so earlier captures are not overwritten.
 
 The Windows build is compiled against the Npcap SDK; the Npcap runtime/driver must also be installed on the computer. If Windows reports a permissions error, run the application with the permissions required by the local Npcap installation.
 
