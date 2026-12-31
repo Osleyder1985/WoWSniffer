@@ -199,24 +199,26 @@ if(BUILD_TESTING)
     add_test(NAME trinitycore_v2_auth_state_test
         COMMAND trinitycore_v2_auth_state_test)
 
-    add_executable(tcp_stream_extraction_test
-        tests/tcp_stream_extraction_test.cpp
-        src/capture.cpp
-        src/tcp_segment_parser.cpp
-        src/tcp_connection_tracker.cpp
-        src/tcp_stream_reassembler.cpp
-        src/retail_connection_preface_tracker.cpp
-        src/retail_connection_preface.cpp
-    )
-    target_compile_features(tcp_stream_extraction_test PRIVATE cxx_std_20)
-    target_include_directories(tcp_stream_extraction_test PRIVATE include "${NPCAP_INCLUDE_DIR}")
-    target_compile_definitions(tcp_stream_extraction_test PRIVATE WOWSNIFFER_WITH_NPCAP=1)
-    target_link_libraries(tcp_stream_extraction_test PRIVATE
-        "${NPCAP_WPCAP_LIBRARY}"
-        "${NPCAP_PACKET_LIBRARY}"
-        ws2_32
-        iphlpapi
-        version
-    )
-    add_test(NAME tcp_stream_extraction_test COMMAND tcp_stream_extraction_test)
+    if(WOWSNIFFER_WITH_NPCAP)
+        add_executable(tcp_stream_extraction_test
+            tests/tcp_stream_extraction_test.cpp
+            src/capture.cpp
+            src/tcp_segment_parser.cpp
+            src/tcp_connection_tracker.cpp
+            src/tcp_stream_reassembler.cpp
+            src/retail_connection_preface_tracker.cpp
+            src/retail_connection_preface.cpp
+        )
+        target_compile_features(tcp_stream_extraction_test PRIVATE cxx_std_20)
+        target_include_directories(tcp_stream_extraction_test PRIVATE include "${NPCAP_INCLUDE_DIR}")
+        target_compile_definitions(tcp_stream_extraction_test PRIVATE WOWSNIFFER_WITH_NPCAP=1)
+        target_link_libraries(tcp_stream_extraction_test PRIVATE
+            "${NPCAP_WPCAP_LIBRARY}"
+            "${NPCAP_PACKET_LIBRARY}"
+            ws2_32
+            iphlpapi
+            version
+        )
+        add_test(NAME tcp_stream_extraction_test COMMAND tcp_stream_extraction_test)
+    endif()
 endif()
