@@ -21,3 +21,15 @@ until the peer closes or the idle timeout expires. The tracker currently
 handles IPv4 segments accepted by `parse_tcp_segment`; IPv6 and IP fragment
 reassembly are not implemented. Feed only traffic from systems and networks
 you own or are authorized to analyze.
+
+
+## Three-way handshake timing
+
+When the capture includes the initial SYN, the reverse SYN-ACK, and the
+initiator's final ACK acknowledging the SYN-ACK sequence, the tracker counts a
+completed TCP handshake. It records the elapsed capture time from the initial
+SYN to that final ACK and exposes cumulative, minimum, and maximum durations
+in milliseconds. This is an observed connection-setup interval, not an
+application-level login or WoW session latency measurement. Handshakes that
+began before capture, omit any leg, or have inconsistent timestamps are not
+counted. The statistic is counted once per tracked connection generation.
