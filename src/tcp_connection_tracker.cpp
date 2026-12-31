@@ -93,15 +93,29 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(
     } else if (syn && ack && connection.initiator.has_value() &&
                !(source == *connection.initiator) &&
                connection.initial_syn_timestamp_ms.has_value()) {
-        connection.syn_ack_sequence = segment.sequence;
-        connection.syn_ack_timestamp_ms = timestamp_ms;
+        const bool initiator_is_first = *connection.initiator == key.first;
+        const Direction& initiator_direction =
+            initiator_is_first ? connection.first_to_second : connection.second_to_first;
+        if (initiator_direction.syn_sequence.has_value() &&
+            segment.acknowledgment == *initiator_direction.syn_sequence + 1U) {
+            connection.syn_ack_sequence = segment.sequence;
+            connection.syn_ack_timestamp_ms = timestamp_ms;
+        }
     } else if (ack && !syn && connection.initiator.has_value() &&
                source == *connection.initiator &&
                connection.syn_ack_sequence.has_value() &&
                connection.syn_ack_timestamp_ms.has_value() &&
+               connection.initial_syn_timestamp_ms.has_value() &&
                !connection.handshake_completed &&
                segment.acknowledgment == *connection.syn_ack_sequence + 1U &&
                timestamp_ms >= *connection.initial_syn_timestamp_ms) {
+        const bool initiator_is_first = *connection.initiator == key.first;
+        const Direction& initiator_direction =
+            initiator_is_first ? connection.first_to_second : connection.second_to_first;
+        if (!initiator_direction.syn_sequence.has_value() ||
+            segment.sequence != *initiator_direction.syn_sequence + 1U) {
+            // Ignore unrelated ACKs; they do not complete the three-way handshake.
+        } else {
         const auto duration = timestamp_ms - *connection.initial_syn_timestamp_ms;
         connection.handshake_completed = true;
         ++completed_handshakes_;
@@ -109,6 +123,7 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(
         if (completed_handshakes_ == 1 || duration < handshake_duration_min_ms_)
             handshake_duration_min_ms_ = duration;
         handshake_duration_max_ms_ = (std::max)(handshake_duration_max_ms_, duration);
+        }
     }
     Direction& direction = forward ? connection.first_to_second
                                    : connection.second_to_first;
