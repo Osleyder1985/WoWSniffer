@@ -132,7 +132,10 @@ int main() {
     CHECK(handshake_tracker.push(hs, 1012).empty());
     std::swap(hs.source_ipv4, hs.destination_ipv4);
     std::swap(hs.source_port, hs.destination_port);
-    hs.sequence = 101; hs.acknowledgment = 901; hs.flags = 0x10; // Client ACK
+    hs.sequence = 102; hs.acknowledgment = 901; hs.flags = 0x10; // Wrong client sequence.
+    CHECK(handshake_tracker.push(hs, 1030).empty());
+    CHECK(handshake_tracker.stats().completed_handshakes == 0);
+    hs.sequence = 101; // Correct final ACK.
     CHECK(handshake_tracker.push(hs, 1037).empty());
     CHECK(handshake_tracker.stats().completed_handshakes == 1);
     CHECK(handshake_tracker.stats().handshake_duration_total_ms == 37);
