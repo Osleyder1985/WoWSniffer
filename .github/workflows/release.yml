@@ -13,6 +13,12 @@ on:
 permissions:
   contents: write
 
+# Serialize uploads to the shared v0.3.0 release. Pushes can arrive close together;
+# concurrent --clobber uploads can otherwise race on the same release asset.
+concurrency:
+  group: wowsniffer-windows-release-v0-3-0
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: windows-latest
@@ -55,3 +61,10 @@ jobs:
           } else {
             gh release create $tag "build/Release/WoWSniffer.exe" --repo "${{ github.repository }}" --target main --title "WoWSniffer $tag" --notes $notes
           }
+
+          $published = gh release view $tag --repo "${{ github.repository }}" --json assets | ConvertFrom-Json
+          $asset = $published.assets | Where-Object { $_.name -eq "WoWSniffer.exe" } | Select-Object -First 1
+          if ($null -eq $asset -or $asset.size -le 0) {
+            throw "Release verification failed: WoWSniffer.exe is missing or empty."
+          }
+          Write-Host "Verified release asset: $($asset.name) ($($asset.size) bytes)"
