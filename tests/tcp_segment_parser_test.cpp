@@ -37,6 +37,9 @@ int main() {
     CHECK(segment.source_port == 8080);
     CHECK(segment.destination_port == 443);
     CHECK(segment.sequence == 0x12345678U);
+    CHECK(segment.acknowledgment == 0U);
+    CHECK(segment.advertised_window == 0U);
+    CHECK(!segment.has_window_scale);
     CHECK(segment.flags == 0x18);
     CHECK(segment.payload.size() == 3);
     CHECK(segment.payload[0] == 'w' && segment.payload[2] == 'w');
