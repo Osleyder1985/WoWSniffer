@@ -90,7 +90,27 @@ bool parse_tcp_segment(int datalink_type,
     parsed.source_port = be16(frame.data() + tcp_offset);
     parsed.destination_port = be16(frame.data() + tcp_offset + 2);
     parsed.sequence = be32(frame.data() + tcp_offset + 4);
+    parsed.acknowledgment = be32(frame.data() + tcp_offset + 8);
+    parsed.advertised_window = be16(frame.data() + tcp_offset + 14);
     parsed.flags = frame[tcp_offset + 13];
+
+    // Parse the optional Window Scale option (kind 3, length 3). Ignore
+    // malformed options safely; the raw 16-bit window remains available.
+    std::size_t option = tcp_offset + 20;
+    const std::size_t options_end = tcp_offset + tcp_header_length;
+    while (option < options_end) {
+        const std::uint8_t kind = frame[option];
+        if (kind == 0) break; // End of option list.
+        if (kind == 1) { ++option; continue; } // NOP.
+        if (option + 1 >= options_end) break;
+        const std::uint8_t option_length = frame[option + 1];
+        if (option_length < 2 || option + option_length > options_end) break;
+        if (kind == 3 && option_length == 3) {
+            parsed.has_window_scale = true;
+            parsed.window_scale = std::min<std::uint8_t>(frame[option + 2], 14);
+        }
+        option += option_length;
+    }
 
     const std::size_t payload_offset = tcp_offset + tcp_header_length;
     const std::size_t payload_length = tcp_length - tcp_header_length;
