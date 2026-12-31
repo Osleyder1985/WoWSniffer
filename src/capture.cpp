@@ -215,6 +215,13 @@ struct DirectionCaptureStats {
     std::uint64_t fin{};
     std::uint64_t rst{};
     std::uint64_t overlap_bytes{};
+    std::uint64_t ack_advancement_bytes{};
+    std::uint64_t duplicate_ack_count{};
+    bool has_ack{};
+    std::uint32_t last_ack{};
+    std::uint16_t latest_advertised_window{};
+    std::uint8_t window_scale{};
+    bool has_window_scale{};
     std::uint64_t first_timestamp_ms{};
     std::uint64_t last_timestamp_ms{};
     bool has_timestamp{};
@@ -326,6 +333,24 @@ int analyze_pcap_file(std::string_view input_path) {
         direction.ack += (segment.flags & 0x10U) != 0;
         direction.fin += (segment.flags & 0x01U) != 0;
         direction.rst += (segment.flags & 0x04U) != 0;
+        if ((segment.flags & 0x10U) != 0) {
+            if (direction.has_ack) {
+                const auto ack_delta = static_cast<std::int32_t>(
+                    segment.acknowledgment - direction.last_ack);
+                if (ack_delta > 0)
+                    direction.ack_advancement_bytes += static_cast<std::uint32_t>(ack_delta);
+                else if (ack_delta == 0 && segment.payload.empty() &&
+                         (segment.flags & 0x07U) == 0)
+                    ++direction.duplicate_ack_count;
+            }
+            direction.last_ack = segment.acknowledgment;
+            direction.has_ack = true;
+            direction.latest_advertised_window = segment.advertised_window;
+        }
+        if ((segment.flags & 0x02U) != 0 && segment.has_window_scale) {
+            direction.window_scale = segment.window_scale;
+            direction.has_window_scale = true;
+        }
         if (!direction.has_timestamp) {
             direction.first_timestamp_ms = timestamp_ms;
             direction.has_timestamp = true;
@@ -374,7 +399,15 @@ int analyze_pcap_file(std::string_view input_path) {
                    << " payload_bytes=" << stats.payload_bytes
                    << " syn=" << stats.syn << " ack=" << stats.ack
                    << " fin=" << stats.fin << " rst=" << stats.rst
-                   << " retransmitted_or_overlapping_payload_bytes=" << stats.overlap_bytes << "\n";
+                   << " retransmitted_or_overlapping_payload_bytes=" << stats.overlap_bytes
+                   << " ack_advance_bytes=" << stats.ack_advancement_bytes
+                   << " duplicate_acks=" << stats.duplicate_ack_count << "\n";
+            if (stats.has_ack)
+                report << "  latest_advertised_window_raw=" << stats.latest_advertised_window
+                       << " window_scale=" << (stats.has_window_scale
+                            ? std::to_string(stats.window_scale) : std::string("unknown"))
+                       << " window_scale_applied="
+                       << (stats.has_window_scale ? "yes" : "no") << "\n";
             if (stats.has_timestamp)
                 report << "  first_timestamp_ms=" << stats.first_timestamp_ms
                        << " last_timestamp_ms=" << stats.last_timestamp_ms << "\n";
