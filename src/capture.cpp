@@ -21,6 +21,9 @@
 #include <sstream>
 #include <iomanip>
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <winsock2.h>
 #include <windows.h>
 #include <tlhelp32.h>
