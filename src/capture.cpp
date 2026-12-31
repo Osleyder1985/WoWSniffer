@@ -390,6 +390,9 @@ int analyze_pcap_file(std::string_view input_path) {
                << "Reassembled chunks: " << emitted_stream_chunks << "\n"
                << "Reassembled bytes: " << reconstructed_bytes << "\n"
                << "TCP tracker active connections at EOF: " << tracker_stats.connections << "\n"
+               << "Completed TCP handshakes: " << tracker_stats.completed_handshakes << "\n"
+               << "TCP handshake duration total/min/max (ms): " << tracker_stats.handshake_duration_total_ms
+               << "/" << tracker_stats.handshake_duration_min_ms << "/" << tracker_stats.handshake_duration_max_ms << "\n"
                << "TrinityCore reference V2 marker matches (directions): "
                << preface_stats.matched_directions << "\n"
                << "Bytes after matched reference markers: " << post_preface_bytes << "\n\n"
@@ -673,6 +676,9 @@ int capture_to_pcap(std::string_view interface_name,
               << "Evicted connections: " << tracker_stats.evicted_connections << '\n'
               << "Closed connections: " << tracker_stats.closed_connections << '\n'
               << "Reset connections: " << tracker_stats.reset_connections << '\n'
+              << "Completed TCP handshakes: " << tracker_stats.completed_handshakes << '\n'
+              << "TCP handshake duration total/min/max (ms): " << tracker_stats.handshake_duration_total_ms
+              << "/" << tracker_stats.handshake_duration_min_ms << "/" << tracker_stats.handshake_duration_max_ms << '\n'
               << "TrinityCore reference V2 markers matched (directions): " << preface_stats.matched_directions << '\n'
               << "Non-matching reference markers (directions): " << preface_stats.rejected_directions << '\n'
               << "Streams with unknown TCP initiator direction: " << preface_stats.unknown_directions << '\n'
