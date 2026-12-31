@@ -17,6 +17,7 @@
 #include <mutex>
 #include <deque>
 #include <fstream>
+#include <filesystem>
 #include <map>
 #include <sstream>
 #include <iomanip>
@@ -465,6 +466,147 @@ int analyze_pcap_file(std::string_view input_path) {
               << "Streams with unknown TCP initiator direction: "
               << preface_stats.unknown_directions << '\n'
               << "Bytes after matched prefaces: " << post_preface_bytes << '\n';
+    return result;
+}
+
+
+int extract_tcp_streams_from_pcap(std::string_view input_path) {
+    const std::string file_name(input_path);
+    char error_buffer[PCAP_ERRBUF_SIZE]{};
+    pcap_t* handle = pcap_open_offline(file_name.c_str(), error_buffer);
+    if (handle == nullptr) {
+        std::cerr << "Cannot open PCAP file: " << error_buffer << '\n';
+        return 1;
+    }
+
+    std::filesystem::path output_directory(file_name + ".streams");
+    std::error_code filesystem_error;
+    for (unsigned suffix = 2; std::filesystem::exists(output_directory, filesystem_error); ++suffix) {
+        if (filesystem_error) {
+            std::cerr << "Cannot inspect output directory: " << filesystem_error.message() << '\n';
+            pcap_close(handle);
+            return 1;
+        }
+        output_directory = std::filesystem::path(file_name + ".streams-" + std::to_string(suffix));
+    }
+    std::filesystem::create_directories(output_directory, filesystem_error);
+    if (filesystem_error) {
+        std::cerr << "Cannot create stream output directory: " << filesystem_error.message() << '\n';
+        pcap_close(handle);
+        return 1;
+    }
+
+    std::ofstream manifest(output_directory / "manifest.tsv", std::ios::out | std::ios::trunc);
+    if (!manifest) {
+        std::cerr << "Cannot create stream manifest.\n";
+        pcap_close(handle);
+        return 1;
+    }
+    manifest << "connection_id\tdirection\tinitiator_role\tsource\tdestination\tfile\n";
+
+    struct StreamFile {
+        std::ofstream output;
+        std::string relative_path;
+    };
+    std::map<std::string, StreamFile> stream_files;
+    const int link_type = pcap_datalink(handle);
+    TcpConnectionTracker tracker;
+    std::uint64_t captured_frames = 0;
+    std::uint64_t parsed_segments = 0;
+    std::uint64_t exported_bytes = 0;
+    int result = 0;
+
+    while (true) {
+        pcap_pkthdr* packet_header = nullptr;
+        const u_char* packet_data = nullptr;
+        const int status = pcap_next_ex(handle, &packet_header, &packet_data);
+        if (status == -2) break;
+        if (status == -1) {
+            std::cerr << "PCAP read failed: " << pcap_geterr(handle) << '\n';
+            result = 1;
+            break;
+        }
+        if (status == 0) continue;
+
+        ++captured_frames;
+        TcpSegment segment;
+        const auto frame = std::span<const std::uint8_t>(
+            reinterpret_cast<const std::uint8_t*>(packet_data),
+            static_cast<std::size_t>(packet_header->caplen));
+        if (!parse_tcp_segment(link_type, frame, segment)) continue;
+        ++parsed_segments;
+
+        const auto timestamp_ms =
+            static_cast<std::uint64_t>(packet_header->ts.tv_sec) * 1000U +
+            static_cast<std::uint64_t>(packet_header->ts.tv_usec) / 1000U;
+        const auto chunks = tracker.push(segment, timestamp_ms);
+        for (const auto& chunk : chunks) {
+            const std::string source = endpoint_text(chunk.source_ipv4, chunk.source_port);
+            const std::string destination = endpoint_text(chunk.destination_ipv4, chunk.destination_port);
+            const std::string role = !chunk.direction_is_initiator.has_value()
+                ? "unknown" : (*chunk.direction_is_initiator ? "initiator" : "responder");
+            const std::string key = std::to_string(chunk.connection_id) + "|" + source + "|" + destination;
+            auto found = stream_files.find(key);
+            if (found == stream_files.end()) {
+                std::string safe_source = source;
+                std::string safe_destination = destination;
+                std::replace(safe_source.begin(), safe_source.end(), ':', '-');
+                std::replace(safe_destination.begin(), safe_destination.end(), ':', '-');
+                const std::string relative =
+                    "connection-" + std::to_string(chunk.connection_id) + "-" +
+                    safe_source + "-to-" + safe_destination + ".bin";
+                StreamFile stream_file;
+                stream_file.relative_path = relative;
+                stream_file.output.open(output_directory / relative,
+                                         std::ios::out | std::ios::binary | std::ios::trunc);
+                if (!stream_file.output) {
+                    std::cerr << "Cannot create reconstructed stream file: "
+                              << (output_directory / relative).string() << '\n';
+                    result = 1;
+                    break;
+                }
+                manifest << chunk.connection_id << '\t'
+                         << (chunk.direction_is_initiator.has_value()
+                                ? (*chunk.direction_is_initiator ? "client-to-server" : "server-to-client")
+                                : "unknown")
+                         << '\t' << role << '\t' << source << '\t' << destination
+                         << '\t' << relative << '\n';
+                found = stream_files.emplace(key, std::move(stream_file)).first;
+            }
+            found->second.output.write(
+                reinterpret_cast<const char*>(chunk.payload.data()),
+                static_cast<std::streamsize>(chunk.payload.size()));
+            if (!found->second.output) {
+                std::cerr << "Failed writing reconstructed stream: "
+                          << found->second.relative_path << '\n';
+                result = 1;
+                break;
+            }
+            exported_bytes += chunk.payload.size();
+        }
+        if (result != 0) break;
+    }
+
+    for (auto& [key, stream_file] : stream_files) {
+        (void)key;
+        stream_file.output.flush();
+        if (!stream_file.output) result = 1;
+        stream_file.output.close();
+    }
+    manifest.flush();
+    if (!manifest) result = 1;
+    manifest.close();
+    pcap_close(handle);
+
+    std::cout << "TCP stream extraction " << (result == 0 ? "complete" : "finished with errors") << ".\n"
+              << "Input PCAP: " << file_name << '\n'
+              << "Output directory: " << output_directory.string() << '\n'
+              << "Frames read: " << captured_frames << '\n'
+              << "TCP segments parsed: " << parsed_segments << '\n'
+              << "Directional stream files: " << stream_files.size() << '\n'
+              << "Contiguous TCP bytes exported: " << exported_bytes << '\n'
+              << "Note: missing sequence ranges are not filled; bytes still buffered behind a gap are not exported.\n"
+              << "These .bin files are reconstructed TCP byte streams, not decoded WoW packets or PKT files.\n";
     return result;
 }
 
