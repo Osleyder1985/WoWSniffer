@@ -680,6 +680,7 @@ int capture_to_pcap(std::string_view interface_name,
               << "Expired connections: " << tracker_stats.expired_connections << '\n'
               << "Evicted connections: " << tracker_stats.evicted_connections << '\n'
               << "Closed connections: " << tracker_stats.closed_connections << '\n'
+              << "Half-closed connections at stop: " << tracker_stats.half_closed_connections << '\n'
               << "Reset connections: " << tracker_stats.reset_connections << '\n'
               << "Completed TCP handshakes: " << tracker_stats.completed_handshakes << '\n'
               << "TCP handshake duration total/min/max (ms): " << tracker_stats.handshake_duration_total_ms
