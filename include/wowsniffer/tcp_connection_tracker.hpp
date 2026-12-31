@@ -29,6 +29,7 @@ struct TcpConnectionTrackerStats {
     std::uint64_t expired_connections{};
     std::uint64_t evicted_connections{};
     std::uint64_t closed_connections{};
+    std::uint64_t half_closed_connections{};
     std::uint64_t reset_connections{};
     std::uint64_t completed_handshakes{};
     std::uint64_t handshake_duration_total_ms{};
