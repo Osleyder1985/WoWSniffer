@@ -86,10 +86,14 @@ std::vector<ReassembledTcpData> TcpConnectionTracker::push(
     connection.last_seen_ms = timestamp_ms;
     if (syn && !ack) {
         connection.initiator = source;
-        connection.initial_syn_timestamp_ms = timestamp_ms;
-        connection.syn_ack_sequence.reset();
-        connection.syn_ack_timestamp_ms.reset();
-        connection.handshake_completed = false;
+        // A retransmitted SYN with the same initial sequence must not restart
+        // the handshake timer or discard a SYN-ACK already observed.
+        if (!connection.initial_syn_timestamp_ms.has_value()) {
+            connection.initial_syn_timestamp_ms = timestamp_ms;
+            connection.syn_ack_sequence.reset();
+            connection.syn_ack_timestamp_ms.reset();
+            connection.handshake_completed = false;
+        }
     } else if (syn && ack && connection.initiator.has_value() &&
                !(source == *connection.initiator) &&
                connection.initial_syn_timestamp_ms.has_value()) {
