@@ -19,6 +19,8 @@ int main(int argc, char** argv) {
 #else
     if (argc == 3 && std::string(argv[1]) == "--analyze")
         return wowsniffer::analyze_pcap_file(argv[2]);
+    if (argc == 3 && std::string(argv[1]) == "--extract")
+        return wowsniffer::extract_tcp_streams_from_pcap(argv[2]);
 
     constexpr unsigned long target_build = 71586;
     const auto* profile = wowsniffer::find_client_build_profile(target_build);
