@@ -8,7 +8,7 @@ A Windows-focused, passive World of Warcraft Retail network capture and packet-f
 
 ## Project status
 
-The Windows x64 Npcap executable detects `_retail_\\Wow.exe` and accepts only file-version metadata matching `12.1.7.71586`. Once the exact client process is detected, it opens capture workers on the available Npcap interfaces before waiting for TCP connections. Each worker refreshes the process-owned IPv4/TCP connection table every 100 ms and writes only frames matching endpoint pairs assigned to that interface. The early start is intended to reduce missed connection-start packets, but the first SYN is not guaranteed until validated in a live session. IPv6 and UDP are not supported.
+The Windows x64 Npcap executable detects `_retail_\\Wow.exe` and accepts only file-version metadata matching `12.1.7.71586`. Once the exact client process is detected, it opens capture workers on the available Npcap interfaces before waiting for TCP connections. Each worker refreshes the process-owned IPv4/TCP connection table every 100 ms, removes tuples no longer owned by the process, and writes only frames matching currently active endpoint pairs assigned to that interface. The early start is intended to reduce missed connection-start packets, but the first SYN is not guaranteed until validated in a live session. IPv6 and UDP are not supported.
 
 **Not implemented yet:** Retail 12.1.7.71586-specific header decryption/framing, opcode extraction from live traffic, conversion from captured traffic to PKT records, and end-to-end validation of generated PKT files with WowPacketParser. PCAP capture is not PKT capture.
 
