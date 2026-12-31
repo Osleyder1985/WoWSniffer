@@ -40,6 +40,7 @@ int main(int argc, char** argv) {
         std::vector<std::thread> capture_workers;
         std::atomic_bool worker_stop{false};
         std::optional<unsigned long> active_pid;
+        std::uint64_t capture_session = 0;
 
         const auto stop_workers = [&] {
             worker_stop.store(true);
@@ -64,6 +65,7 @@ int main(int argc, char** argv) {
                 if (active_pid) stop_workers();
                 worker_stop.store(false);
                 active_pid = pid;
+                ++capture_session;
                 const auto interfaces = wowsniffer::capture_interfaces();
                 if (interfaces.empty()) {
                     std::cerr << "\nNo se encontraron interfaces de captura Npcap.\n";
@@ -79,6 +81,8 @@ int main(int argc, char** argv) {
                     ++interface_index;
                     const auto interface_label = description.empty() ? interface_name : description;
                     std::string output = "WoWSniffer-Retail-12.1.7";
+                    if (capture_session > 1)
+                        output += "-session-" + std::to_string(capture_session);
                     if (interface_index > 1)
                         output += "-interface-" + std::to_string(interface_index);
                     output += ".pcap";
