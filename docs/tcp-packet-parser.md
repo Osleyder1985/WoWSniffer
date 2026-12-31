@@ -7,6 +7,14 @@ The parser extracts a TCP segment from supported libpcap link types:
 
 It validates IPv4 and TCP header lengths and total IPv4 length, rejects non-IPv4,
 non-TCP and fragmented IPv4 packets, and returns the 4-tuple, sequence number,
-TCP flags and payload. It does not yet parse IPv6, Linux cooked capture, radiotap,
+TCP flags, acknowledgment number, advertised receive window, the optional Window Scale option, and payload. It does not yet parse IPv6, Linux cooked capture, radiotap,
 or reassemble IP fragments. It does not perform TCP connection tracking; callers
 must pass each payload to the correct directional TcpStreamReassembler.
+
+
+The advertised window is the raw 16-bit field. When a Window Scale option is
+present in a SYN, the parser exposes its shift count (clamped to the protocol
+maximum of 14); diagnostic consumers may estimate the effective window by
+shifting subsequent advertised values. The option is directional and is
+negotiated independently by each endpoint. The parser does not infer a scale
+factor when the SYN was not captured.
