@@ -30,6 +30,10 @@ struct TcpConnectionTrackerStats {
     std::uint64_t evicted_connections{};
     std::uint64_t closed_connections{};
     std::uint64_t reset_connections{};
+    std::uint64_t completed_handshakes{};
+    std::uint64_t handshake_duration_total_ms{};
+    std::uint64_t handshake_duration_min_ms{};
+    std::uint64_t handshake_duration_max_ms{};
 };
 
 class TcpConnectionTracker {
@@ -72,6 +76,10 @@ private:
         Direction first_to_second;
         Direction second_to_first;
         std::uint64_t last_seen_ms{};
+        std::optional<std::uint64_t> initial_syn_timestamp_ms;
+        std::optional<std::uint32_t> syn_ack_sequence;
+        std::optional<std::uint64_t> syn_ack_timestamp_ms;
+        bool handshake_completed{};
     };
 
     void expire(std::uint64_t timestamp_ms);
@@ -84,6 +92,10 @@ private:
     std::uint64_t evicted_connections_{};
     std::uint64_t closed_connections_{};
     std::uint64_t reset_connections_{};
+    std::uint64_t completed_handshakes_{};
+    std::uint64_t handshake_duration_total_ms_{};
+    std::uint64_t handshake_duration_min_ms_{};
+    std::uint64_t handshake_duration_max_ms_{};
     std::uint64_t next_connection_id_{1};
     std::map<FlowKey, Connection> connections_;
 };
