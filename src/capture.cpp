@@ -245,8 +245,8 @@ std::uint64_t add_sequence_range(DirectionCaptureStats& stats,
     const auto end = begin + static_cast<std::int64_t>(length);
     std::uint64_t overlap = 0;
     for (const auto& range : stats.sequence_ranges) {
-        const auto left = std::max(begin, range.first);
-        const auto right = std::min(end, range.second);
+        const auto left = (std::max)(begin, range.first);
+        const auto right = (std::min)(end, range.second);
         if (right > left) overlap += static_cast<std::uint64_t>(right - left);
     }
     stats.overlap_bytes += overlap;
@@ -261,8 +261,8 @@ std::uint64_t add_sequence_range(DirectionCaptureStats& stats,
             if (!inserted) { next.push_back(merged); inserted = true; }
             next.push_back(range);
         } else {
-            merged.first = std::min(merged.first, range.first);
-            merged.second = std::max(merged.second, range.second);
+            merged.first = (std::min)(merged.first, range.first);
+            merged.second = (std::max)(merged.second, range.second);
         }
     }
     if (!inserted) next.push_back(merged);
