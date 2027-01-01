@@ -315,7 +315,7 @@ int analyze_pcap_file(std::string_view input_path) {
 
         ++captured_frames;
         if (captured_frames > max_records) {
-            std::cerr << "PCAP reader exceeded the finite-file record bound; aborting extraction.\\n";
+            std::cerr << "PCAP reader exceeded the finite-file record bound; aborting extraction.\n";
             result = 1;
             break;
         }
@@ -517,7 +517,7 @@ int extract_tcp_streams_from_pcap(std::string_view input_path) {
     const int link_type = pcap_datalink(handle);
     const auto input_size = std::filesystem::file_size(file_name, filesystem_error);
     if (filesystem_error) {
-        std::cerr << "Cannot determine PCAP input size: " << filesystem_error.message() << '\\n';
+        std::cerr << "Cannot determine PCAP input size: " << filesystem_error.message() << '\n';
         pcap_close(handle);
         return 1;
     }
