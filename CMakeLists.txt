@@ -220,5 +220,6 @@ if(BUILD_TESTING)
             version
         )
         add_test(NAME tcp_stream_extraction_test COMMAND tcp_stream_extraction_test)
+        set_tests_properties(tcp_stream_extraction_test PROPERTIES TIMEOUT 90)
     endif()
 endif()
