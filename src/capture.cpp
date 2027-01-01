@@ -314,6 +314,11 @@ int analyze_pcap_file(std::string_view input_path) {
             continue;
 
         ++captured_frames;
+        if (captured_frames > max_records) {
+            std::cerr << "PCAP reader exceeded the finite-file record bound; aborting extraction.\\n";
+            result = 1;
+            break;
+        }
         TcpSegment segment;
         const auto frame = std::span<const std::uint8_t>(
             reinterpret_cast<const std::uint8_t*>(packet_data),
@@ -510,6 +515,16 @@ int extract_tcp_streams_from_pcap(std::string_view input_path) {
     };
     std::map<std::string, StreamFile> stream_files;
     const int link_type = pcap_datalink(handle);
+    const auto input_size = std::filesystem::file_size(file_name, filesystem_error);
+    if (filesystem_error) {
+        std::cerr << "Cannot determine PCAP input size: " << filesystem_error.message() << '\\n';
+        pcap_close(handle);
+        return 1;
+    }
+    // Every classic PCAP record occupies at least a 16-byte record header.
+    // Bound the offline read loop to the maximum possible number of records
+    // in this finite file, protecting against a backend that repeats packets.
+    const std::uint64_t max_records = input_size / 16U + 1U;
     TcpConnectionTracker tracker;
     std::uint64_t captured_frames = 0;
     std::uint64_t parsed_segments = 0;
